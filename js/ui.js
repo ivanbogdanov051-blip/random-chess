@@ -38,24 +38,24 @@ const UI = (() => {
   function confirm(title, text, yes, fn) { open([el('h3', {}, title), el('p', {}, text), el('div', { className: 'row' }, btn('Cancel', shut), btn(yes, () => { shut(); fn(); }, 'hot'))], true); }
 
   function promo(list, c, done) {
-    open([el('h3', {}, 'Promote to'), el('div', { className: 'promo' }, list.map(t => el('button', { type: 'button', on: () => { shut(); done(t); } }, el('img', { src: View.thumb(t, c), alt: '' }), el('b', {}, Riot.TYPES[t].name), el('span', {}, Riot.TYPES[t].how))))], true, () => done(null));
+    open([el('h3', {}, 'Promote to'), el('div', { className: 'promo' }, list.map(t => el('button', { type: 'button', on: () => { shut(); done(t); } }, el('img', { src: View.thumb(t, c), alt: '' }), el('b', {}, Rules.TYPES[t].name), el('span', {}, Rules.TYPES[t].how))))], true, () => done(null));
   }
 
   function help(tab) {
-    const body = el('div', { className: 'list' }), T = Riot.TYPES;
+    const body = el('div', { className: 'list' }), T = Rules.TYPES;
     const line = (pic, name, text) => el('div', {}, pic, el('div', {}, el('b', {}, name), el('p', {}, text))), ic = n => el('span', { className: 'ic' }, icon(n));
     const pages = {
       basics: () => [
         line(ic('check'), 'It starts as normal chess', 'Checkmate still wins. You can never move into check, whatever the board is doing.'),
-        line(ic('dices'), 'Then the randomizer kicks in', 'The meter in the side panel, and the glowing strip around the board, show when the next chaos event hits. Higher chaos means more often and nastier.'),
+        line(ic('dices'), 'Then the randomizer kicks in', 'The meter in the side panel, and the strip around the edge of the board, show when the next chaos event hits. Higher chaos means more often and nastier.'),
         line(ic('zap'), 'Pieces can gain abilities', 'A yellow badge above a piece means its ability is ready, grey means recharging. Select the piece, press the ability button, then pick a target. Using it takes your turn.'),
         line(ic('sword'), 'Green badges are always on', 'They change how that piece moves, with nothing to press.'),
         line(ic('crown'), 'Kings are special', 'Abilities, bombs, meteors and random events never kill a king. Only a real checkmate does, or reaching the centre during King of the hill.'),
         line(ic('video'), 'Look around', 'Drag the background to turn the board, scroll or pinch to zoom. Select an enemy piece to see where it can go.'),
       ],
       pieces: () => 'pnbrqkcazxgojd'.split('').map(t => line(el('img', { src: View.thumb(t, 0), alt: '' }), T[t].name, T[t].how)),
-      powers: () => Object.values(Riot.ABILITIES).map(a => line(ic(a.icon), a.name, a.how + ' Recharges in ' + a.cd + ' turns.')).concat(Object.values(Riot.TRAITS).map(a => line(ic(a.icon), a.name, a.how))),
-      events: () => Object.values(Riot.EVENTS).map(e => line(ic(e.icon), e.name, e.desc + ' (' + Riot.LEVELS[e.tier].name + (e.tier < 5 ? ' and up)' : ' only)'))),
+      powers: () => Object.values(Rules.ABILITIES).map(a => line(ic(a.icon), a.name, a.how + ' Recharges in ' + a.cd + ' turns.')).concat(Object.values(Rules.TRAITS).map(a => line(ic(a.icon), a.name, a.how))),
+      events: () => Object.values(Rules.EVENTS).map(e => line(ic(e.icon), e.name, e.desc + ' (' + Rules.LEVELS[e.tier].name + (e.tier < 5 ? ' and up)' : ' only)'))),
     };
     const tabs = el('div', { className: 'seg tabs' }); tabs.setAttribute('role', 'radiogroup'); tabs.setAttribute('aria-label', 'Topic');
     open([xBtn(), el('h3', {}, 'How it works'), tabs, body], true);
@@ -77,10 +77,10 @@ const UI = (() => {
 
   /* ---------- side panel ---------- */
   function plate(root, o) {
-    const took = Object.entries(o.took.reduce((a, t) => { a[t] = (a[t] || 0) + 1; return a; }, {})).sort((a, b) => Riot.TYPES[b[0]].v - Riot.TYPES[a[0]].v);
+    const took = Object.entries(o.took.reduce((a, t) => { a[t] = (a[t] || 0) + 1; return a; }, {})).sort((a, b) => Rules.TYPES[b[0]].v - Rules.TYPES[a[0]].v);
     root.className = 'plate' + (o.live ? ' live' : '') + (o.danger ? ' danger' : '');
     put(root, el('img', { className: 'face', src: View.thumb('k', o.c), alt: SIDE[o.c] }), el('div', { className: 'who' }, el('b', {}, o.name), el('span', {}, o.status)), el('div', { className: 'plus', title: 'Material lead' }, o.plus > 0 ? '+' + o.plus : ''),
-      el('div', { className: 'took' }, took.flatMap(([t, n]) => Array.from({ length: n }, () => el('img', { src: View.thumb(t, 1 - o.c), alt: Riot.TYPES[t].name, title: Riot.TYPES[t].name })))),
+      el('div', { className: 'took' }, took.flatMap(([t, n]) => Array.from({ length: n }, () => el('img', { src: View.thumb(t, 1 - o.c), alt: Rules.TYPES[t].name, title: Rules.TYPES[t].name })))),
       o.emote && el('div', { className: 'emotes' }, EMOTES.map((e, i) => el('button', { type: 'button', 'aria-label': 'Send ' + e, on: () => o.emote(i) }, e))));
   }
   const EMOTES = ['👏', '😂', '😱', '🔥', '🤝', '😈'];
@@ -88,35 +88,35 @@ const UI = (() => {
 
   let shown = new Set();
   function rules(st) {
-    const list = [], E = Riot.EVENTS;
+    const list = [], E = Rules.EVENTS;
     const add = (key, ic, name, text, left, side) => list.push({ key, ic, name, text, left, side });
     if (st.extra[0] || st.extra[1]) add('extra', 'fast-forward', 'Extra move', (st.extra[0] && st.extra[1] ? 'Both sides move' : SIDE[st.extra[0] ? 0 : 1] + ' moves') + ' twice on the next turn.');
     if (st.meteors.length) add('met', 'mountain', 'Meteors incoming', plural(st.meteors.length, 'marked square') + '.', st.meteors[0].left);
-    const b = st.b.find(p => p && p.bomb); if (b) add('bomb', 'bomb', 'Ticking bomb', 'On the ' + SIDE[b.c].toLowerCase() + ' ' + Riot.TYPES[b.t].name.toLowerCase() + '. Destroys everything around it.', b.bomb);
+    const b = st.b.find(p => p && p.bomb); if (b) add('bomb', 'bomb', 'Ticking bomb', 'On the ' + SIDE[b.c].toLowerCase() + ' ' + Rules.TYPES[b.t].name.toLowerCase() + '. Destroys everything around it.', b.bomb);
     if (st.portal) add('portal', 'orbit', 'Portals', E.portals.desc, st.portal.left);
     for (const r of st.rules.slice().reverse()) add(r.id, E[r.id].icon, E[r.id].name, E[r.id].desc, r.left, r.side);
-    if (st.promos.length > 4) add('promos', 'user-plus', 'New promotions', st.promos.slice(4).map(t => Riot.TYPES[t].name).join(', ') + '.');
+    if (st.promos.length > 4) add('promos', 'user-plus', 'New promotions', st.promos.slice(4).map(t => Rules.TYPES[t].name).join(', ') + '.');
     const root = $('rules'); root.hidden = !list.length;
     root.replaceChildren(...list.map(r => { const low = r.left && r.left <= 4; return el('div', { className: 'rule' + (shown.has(r.key) ? '' : ' new'), title: r.text }, el('span', { className: 'ic' }, icon(r.ic, 18)), el('div', {}, el('b', {}, r.name), r.side >= 0 && el('span', { className: 'tag s' + r.side }, SIDE[r.side] + ' only'), el('p', {}, r.text)), r.left ? el('span', { className: 'left' + (low ? ' low' : ''), title: plural(turns(r.left), 'turn') + ' left' }, plural(turns(r.left), 'turn')) : el('span')); }));
     shown = new Set(list.map(r => r.key));
-    const every = Riot.LEVELS[st.level].every, c = $('count'); c.hidden = !every; if (every) { const done = every - st.nextIn; c.className = st.nextIn <= 2 ? 'soon' : ''; c.replaceChildren(el('p', {}, 'Next chaos in', el('b', {}, plural(st.nextIn, 'move'))), el('div', { className: 'pips' }, Array.from({ length: every }, (_, i) => el('i', { className: i < done ? 'on' : '' })))); }
+    const every = Rules.LEVELS[st.level].every, c = $('count'); c.hidden = !every; if (every) { const done = every - st.nextIn; c.className = st.nextIn <= 2 ? 'soon' : ''; c.replaceChildren(el('p', {}, 'Next chaos in', el('b', {}, plural(st.nextIn, 'move'))), el('div', { className: 'pips' }, Array.from({ length: every }, (_, i) => el('i', { className: i < done ? 'on' : '' })))); }
   }
 
   /* ---------- the card at the bottom: what is this piece, what can it do ---------- */
   function card(o) {
-    const root = $('card'); if (!o) { root.hidden = true; return; } const p = o.p, T = Riot.TYPES[p.t], st = [];
+    const root = $('card'); if (!o) { root.hidden = true; return; } const p = o.p, T = Rules.TYPES[p.t], st = [];
     if (o.hint) st.push(['', o.hint]);
     else {
       if (p.fz) st.push(['bad', 'Frozen for ' + plural(turns(p.fz), 'turn') + '.']);
       if (p.bomb) st.push(['bad', 'Carrying a bomb: ' + plural(turns(p.bomb), 'turn') + '.']);
       if (p.sh) st.push(['', 'Shielded: blocks one capture.']);
-      if (p.t === 'j') st.push(['', 'Right now it moves like a ' + Riot.TYPES[p.mi || 'n'].name.toLowerCase() + '.']);
-      for (const k of p.tr || []) st.push(['', Riot.TRAITS[k].name + '. ' + Riot.TRAITS[k].how]);
-      if (!o.acts) for (const a of p.ab || []) st.push(['', 'Has ' + Riot.ABILITIES[a.k].name + (a.cd ? ', ready in ' + plural(a.cd, 'turn') : ', ready now') + '.']);
+      if (p.t === 'j') st.push(['', 'Right now it moves like a ' + Rules.TYPES[p.mi || 'n'].name.toLowerCase() + '.']);
+      for (const k of p.tr || []) st.push(['', Rules.TRAITS[k].name + '. ' + Rules.TRAITS[k].how]);
+      if (!o.acts) for (const a of p.ab || []) st.push(['', 'Has ' + Rules.ABILITIES[a.k].name + (a.cd ? ', ready in ' + plural(a.cd, 'turn') : ', ready now') + '.']);
     }
     root.hidden = false;
     put(root, el('img', { src: View.thumb(p.t, p.c), alt: '' }), el('div', { className: 'who' }, el('b', {}, T.name), !o.hint && el('p', {}, T.how), st.map(s => el('p', { className: 'st ' + s[0] }, s[1]))),
-      o.acts && p.ab && el('div', { className: 'acts' }, el('button', { type: 'button', className: 'act', 'aria-pressed': String(!o.mode), on: () => o.acts(null) }, icon('footprints'), 'Move'), p.ab.map(a => { const A = Riot.ABILITIES[a.k], n = o.count(a.k); return el('button', { type: 'button', className: 'act' + (a.cd ? '' : ' ready'), title: A.how, 'aria-pressed': String(o.mode === a.k), disabled: !!a.cd || !n, on: () => o.acts(a.k) }, icon(A.icon), A.name, el('small', {}, a.cd ? 'in ' + plural(a.cd, 'turn') : n ? 'Ready' : 'No target')); })));
+      o.acts && p.ab && el('div', { className: 'acts' }, el('button', { type: 'button', className: 'act', 'aria-pressed': String(!o.mode), on: () => o.acts(null) }, icon('footprints'), 'Move'), p.ab.map(a => { const A = Rules.ABILITIES[a.k], n = o.count(a.k); return el('button', { type: 'button', className: 'act' + (a.cd ? '' : ' ready'), title: A.how, 'aria-pressed': String(o.mode === a.k), disabled: !!a.cd || !n, on: () => o.acts(a.k) }, icon(A.icon), A.name, el('small', {}, a.cd ? 'in ' + plural(a.cd, 'turn') : n ? 'Ready' : 'No target')); })));
   }
 
   let tt = 0;
@@ -125,7 +125,7 @@ const UI = (() => {
   /* ---------- slot-machine reveal ---------- */
   let reelJob = 0;
   async function reel(f, st) {
-    const job = ++reelJob, root = $('reel'), E = Riot.EVENTS, ev = E[f.id], keys = Object.keys(E), H = innerWidth <= 860 ? 72 : 104, N = 17;
+    const job = ++reelJob, root = $('reel'), E = Rules.EVENTS, ev = E[f.id], keys = Object.keys(E), H = innerWidth <= 860 ? 72 : 104, N = 17;
     const seq = Array.from({ length: N }, () => E[keys[Math.floor(Math.random() * keys.length)]].icon).concat(ev.icon), strip = el('div', { className: 'strip' }, seq.map(n => el('div', {}, icon(n, 56))));
     const r = st.rules.find(x => x.id === f.id), meta = [f.side < 0 ? 'Affects both sides' : SIDE[f.side] + ' only', r && 'Lasts ' + plural(turns(r.left), 'turn')].filter(Boolean).join(', ');
     root.className = 'spin'; root.hidden = false; root.replaceChildren(el('div', { className: 'win' }, strip), el('div', { className: 'txt' }, el('div', { className: 'meta' }, meta), el('h3', {}, ev.name), el('p', {}, f.text)));

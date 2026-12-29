@@ -1,8 +1,8 @@
-# Rook Riot
+# Random Chess
 
 3D chess that starts normal and doesn't stay that way.
 
-**Play it: https://ivanbogdanov051-blip.github.io/rook-riot/**
+**Play it: https://ivanbogdanov051-blip.github.io/random-chess/**
 
 A randomizer throws events at the board while you play: new pieces, portals, bombs, tilting tables, knights with lasers. Pick how bad it gets, from Classic (plain chess) to Meltdown.
 

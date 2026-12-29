@@ -1,7 +1,7 @@
 /* Every sound is synthesised on the fly with WebAudio. */
 const Snd = (() => {
   let ctx = null, out = null, noiseBuf = null, muted = false;
-  try { muted = localStorage.getItem('rr-muted') === '1'; } catch (e) {}
+  try { muted = localStorage.getItem('rc-muted') === '1'; } catch (e) {}
 
   function boot() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -55,6 +55,6 @@ const Snd = (() => {
   return {
     play(n) { if (ctx && !muted && !document.hidden && S[n]) try { S[n](); } catch (e) {} },
     get muted() { return muted; },
-    set muted(v) { muted = v; if (out) out.gain.value = v ? 0 : .5; try { localStorage.setItem('rr-muted', v ? '1' : '0'); } catch (e) {} },
+    set muted(v) { muted = v; if (out) out.gain.value = v ? 0 : .5; try { localStorage.setItem('rc-muted', v ? '1' : '0'); } catch (e) {} },
   };
 })();

@@ -1,7 +1,7 @@
 /* Two-player rooms over PeerJS. Only moves travel; both sides run the same engine.
    Messages: hello, start, act, need, say, resign, again, full, ping. */
 const Net = (() => {
-  const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PREFIX = 'rookriot-';
+  const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PREFIX = 'randomchess-';
   let peer = null, conn = null, hosting = false, code = '', cb = {}, last = 0, beat = null, tries = 0, closed = true;
   const mk = () => { const a = new Uint32Array(5); crypto.getRandomValues(a); return [...a].map(x => ABC[x % ABC.length]).join(''); };
 

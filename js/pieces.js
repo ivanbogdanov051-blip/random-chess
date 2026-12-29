@@ -4,13 +4,13 @@ const Pieces = (() => {
   const T = THREE;
 
   /* ---------- looks ---------- */
-  // pattern: 0 cracked porcelain, 1 magma veins, 2 candy swirl, 3 marbled jade, 4 oil slick
+  // pattern: 0 cracked porcelain, 1 copper-veined obsidian, 2 candy swirl, 3 marbled jade, 4 oil slick
   const SETS = {
     kiln: {
-      name: 'Kiln', note: 'Porcelain and gold against molten obsidian',
+      name: 'Kiln', note: 'Porcelain and gold against obsidian and copper',
       side: [
-        { base: '#f6efe2', b2: '#e4d8c4', vein: '#d8942a', glow: 0, pattern: 0, rough: .2, metal: 0, accent: '#eab04a', aMetal: .85, aRough: .25, aGlow: .26, shard: ['#f6efe2', '#e0a33a'] },
-        { base: '#1b1f27', b2: '#353a47', vein: '#ff5a1f', glow: 3.6, pattern: 1, rough: .2, metal: .1, accent: '#ff6a2b', aMetal: .2, aRough: .35, aGlow: .85, shard: ['#20242d', '#ff6a2b'] },
+        { base: '#f6efe2', b2: '#e4d8c4', vein: '#d8942a', pattern: 0, rough: .2, metal: 0, accent: '#eab04a', aMetal: .85, aRough: .25, shard: ['#f6efe2', '#e0a33a'] },
+        { base: '#1b1f27', b2: '#353a47', vein: '#b56a3c', pattern: 1, rough: .2, metal: .1, accent: '#b8794c', aMetal: .75, aRough: .34, shard: ['#20242d', '#b8794c'] },
       ],
       light: '#c9a877', light2: '#dcc299', dark: '#1f5f5f', dark2: '#357f7b', frame: '#173b41', core: '#ff7a3d',
       sky: ['#0d2a30', '#1f5a5e', '#e98d55'], key: '#ffe9cf', rim: '#5fd6d0',
@@ -18,8 +18,8 @@ const Pieces = (() => {
     sugar: {
       name: 'Sugar', note: 'Swirled candy against mint liquorice',
       side: [
-        { base: '#fff3ee', b2: '#ff7f9f', vein: '#ffffff', glow: 0, pattern: 2, rough: .12, metal: 0, accent: '#ffc83d', aMetal: .1, aRough: .2, aGlow: .15, shard: ['#fff3ee', '#ff7f9f'] },
-        { base: '#241a26', b2: '#1fae96', vein: '#1fae96', glow: 0, pattern: 2, rough: .12, metal: 0, accent: '#48f0c8', aMetal: .1, aRough: .2, aGlow: .7, shard: ['#241a26', '#1fae96'] },
+        { base: '#fff3ee', b2: '#ff7f9f', vein: '#ffffff', pattern: 2, rough: .12, metal: 0, accent: '#ffc83d', aMetal: .1, aRough: .2, shard: ['#fff3ee', '#ff7f9f'] },
+        { base: '#241a26', b2: '#1fae96', vein: '#1fae96', pattern: 2, rough: .12, metal: 0, accent: '#54b8a0', aMetal: .1, aRough: .25, shard: ['#241a26', '#1fae96'] },
       ],
       light: '#dd9a80', light2: '#f0b79d', dark: '#c4504f', dark2: '#d96f69', frame: '#7c2f45', core: '#ffd34d',
       sky: ['#a63f56', '#f0907c', '#ffe3a8'], key: '#fff3e0', rim: '#ffb3c4',
@@ -27,15 +27,15 @@ const Pieces = (() => {
     abyss: {
       name: 'Abyss', note: 'Sea jade against oil-slick chrome',
       side: [
-        { base: '#d9f2df', b2: '#6fc7a4', vein: '#f7e7a6', glow: 0, pattern: 3, rough: .18, metal: 0, accent: '#f3dc8c', aMetal: .85, aRough: .25, aGlow: .24, shard: ['#bfe8d0', '#f3dc8c'] },
-        { base: '#141a2e', b2: '#26345e', vein: '#4fc3ff', glow: .25, pattern: 4, rough: .16, metal: .75, accent: '#59d8ff', aMetal: .2, aRough: .3, aGlow: 1.2, shard: ['#1c2440', '#59d8ff'] },
+        { base: '#d9f2df', b2: '#6fc7a4', vein: '#f7e7a6', pattern: 3, rough: .18, metal: 0, accent: '#f3dc8c', aMetal: .85, aRough: .25, shard: ['#bfe8d0', '#f3dc8c'] },
+        { base: '#141a2e', b2: '#26345e', vein: '#8fa6b8', pattern: 4, rough: .16, metal: .75, accent: '#a9bac8', aMetal: .8, aRough: .3, shard: ['#1c2440', '#a9bac8'] },
       ],
       light: '#8fa6ab', light2: '#b3c6c8', dark: '#2a4a72', dark2: '#416a96', frame: '#14263c', core: '#49d3e8',
       sky: ['#0b1a2c', '#1b4668', '#8fd6c4'], key: '#eaf6ff', rim: '#7fe3ff',
     },
   };
 
-  const shared = { uTime: { value: 0 }, uBig: { value: 0 }, uGlowK: { value: 1 }, uN: { value: null } };
+  const shared = { uTime: { value: 0 }, uBig: { value: 0 }, uN: { value: null } };
 
   /* Noise is worked out once, on the GPU, into a tiling 128³ texture:
      r = value noise (16 cells), g = fbm (8 cells), b = nearest-cell distance, a = distance to cell edge (8 cells).
@@ -68,16 +68,15 @@ const Pieces = (() => {
   const PATTERN = [
     `vec3 q=vOP*3.1+uSeed; q+=.5*vec3(vn(q*1.7),vn(q*1.7+9.),vn(q*1.7+21.)); vec2 v=vor(q); float e=v.y-v.x;
      float mask=smoothstep(.40,.52,fbm(vOP*2.2+uSeed*1.3)); float ln=(1.-smoothstep(.045,.085,e))*mask;
-     pC=mix(mix(uBase,uB2,fbm(vOP*5.+uSeed)*.45),uVein,ln); pE=uVein*ln*.42; pM=ln*.75; pR=mix(uRough,.25,ln);`,
-    `vec3 q=vOP*2.6+uSeed; float n=fbm(q+vec3(0.,-uTime*.05,0.)+.6*vn(q*1.4)); float r=1.-abs(2.*n-1.); float ln=smoothstep(.93,.995,r);
-     float halo=smoothstep(.8,1.,r); pC=mix(uBase,uB2,fbm(q*2.2)*.8); pC*=1.-ln*.8;
-     pE=uVein*(ln+halo*.06)*uGlow*(.75+.25*sin(uTime*1.7+q.y*3.+q.x*2.)); pR=mix(uRough,.6,ln);`,
+     pC=mix(mix(uBase,uB2,fbm(vOP*5.+uSeed)*.45),uVein,ln); pE=uVein*ln*.12; pM=ln*.6; pR=mix(uRough,.25,ln);`,
+    `vec3 q=vOP*2.6+uSeed; float n=fbm(q+.6*vn(q*1.4)); float r=1.-abs(2.*n-1.); float ln=smoothstep(.93,.995,r);
+     pC=mix(mix(uBase,uB2,fbm(q*2.2)*.8),uVein,ln); pM=mix(pM,.55,ln); pR=mix(uRough,.34,ln);`,
     `float a=atan(vOP.z,vOP.x); float s=sin(a*3.+vOP.y*13.+uSeed+vn(vOP*4.+uSeed)*.7); float w=fwidth(s)+.04; float ln=smoothstep(-w,w,s-.12);
      pC=mix(uBase,uB2,ln); pC*=.94+.06*vn(vOP*30.);`,
     `vec3 q=vOP*2.4+uSeed; float n=fbm(q+1.6*fbm(q*1.3)); pC=mix(uBase,uB2,smoothstep(.3,.72,n)); float r=1.-abs(2.*fbm(q*1.6+4.)-1.);
      float ln=smoothstep(.95,.99,r); pC=mix(pC,uVein,ln); pM=ln; pR=mix(uRough,.3,ln);`,
     `vec3 q=vOP*1.9+uSeed; float n=fbm(q+1.3*fbm(q*1.5+uTime*.03)); vec3 ir=.5+.5*cos(6.2831*(n*1.9+vOP.y*.4+vec3(.0,.33,.62)));
-     pC=mix(uBase,ir*vec3(.55,.75,1.),.55*smoothstep(.25,.75,n)); float ln=smoothstep(.94,.99,1.-abs(2.*n-1.)); pE=uVein*ln*uGlow;`,
+     pC=mix(uBase,ir*vec3(.55,.75,1.),.55*smoothstep(.25,.75,n)); float ln=smoothstep(.94,.99,1.-abs(2.*n-1.)); pC=mix(pC,uVein,ln*.6);`,
   ];
 
   const api = { gloss: true };
@@ -90,15 +89,15 @@ const Pieces = (() => {
         .replace('#include <common>', '#include <common>\nvarying vec3 vOP; uniform float uBig;')
         .replace('#include <begin_vertex>', 'vec3 transformed = position; vOP = position; transformed.xz *= 1. + uBig * smoothstep(.35, 1., position.y);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vOP; uniform float uTime,uSeed,uDis,uFlash,uGlow,uRough,uGlowK; uniform vec3 uBase,uB2,uVein,uFlashC;' + NOISE)
+        .replace('#include <common>', '#include <common>\nvarying vec3 vOP; uniform float uTime,uSeed,uDis,uFlash,uRough; uniform vec3 uBase,uB2,uVein,uFlashC;' + NOISE)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 pC=uBase,pE=vec3(0.); float pM=metalness,pR=uRough;
           { ${body} }
-          float dn=0.; if(uDis>.001){ dn=vn(vOP*9.+uSeed)*.7+vn(vOP*21.)*.3; if(dn<uDis*1.08-.04) discard; pE+=uFlashC*4.*(1.-smoothstep(0.,.09,dn-uDis*1.08+.04)); }
+          float dn=0.; if(uDis>.001){ dn=vn(vOP*9.+uSeed)*.7+vn(vOP*21.)*.3; if(dn<uDis*1.08-.04) discard; pE+=uFlashC*1.1*(1.-smoothstep(0.,.09,dn-uDis*1.08+.04)); }
           diffuseColor.rgb=pC;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pR;')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pM;')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = pE*uGlowK + uFlashC*uFlash;');
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = pE + uFlashC*uFlash*.4;');
     };
     mat.customProgramCacheKey = () => key;
     mat.userData.u = uniforms;
@@ -108,16 +107,16 @@ const Pieces = (() => {
   function bodyMaterial(side, seed) {
     const m = new T.MeshPhysicalMaterial({ roughness: side.rough, metalness: side.metal, clearcoat: api.gloss ? 1 : 0, clearcoatRoughness: .12, envMapIntensity: 1.1 });
     return patch(m, {
-      uSeed: { value: seed }, uDis: { value: 0 }, uFlash: { value: 0 }, uFlashC: { value: C(side.accent) }, uGlow: { value: side.glow }, uRough: { value: side.rough },
+      uSeed: { value: seed }, uDis: { value: 0 }, uFlash: { value: 0 }, uFlashC: { value: C(side.accent) }, uRough: { value: side.rough },
       uBase: { value: C(side.base) }, uB2: { value: C(side.b2) }, uVein: { value: C(side.vein) },
     }, PATTERN[side.pattern], 'body' + side.pattern + api.gloss);
   }
   function accentMaterial(side, seed) {
     const m = new T.MeshStandardMaterial({ roughness: side.aRough, metalness: side.aMetal, envMapIntensity: 1.3 });
     return patch(m, {
-      uSeed: { value: seed }, uDis: { value: 0 }, uFlash: { value: 0 }, uFlashC: { value: C(side.accent) }, uGlow: { value: side.aGlow }, uRough: { value: side.aRough },
+      uSeed: { value: seed }, uDis: { value: 0 }, uFlash: { value: 0 }, uFlashC: { value: C(side.accent) }, uRough: { value: side.aRough },
       uBase: { value: C(side.accent) }, uB2: { value: C(side.accent) }, uVein: { value: C(side.accent) },
-    }, 'pE=uVein*uGlow*(.85+.15*sin(uTime*2.+uSeed));', 'accent');
+    }, '', 'accent');
   }
 
   /* ---------- geometry ---------- */
@@ -181,7 +180,6 @@ const Pieces = (() => {
     b: () => ({
       h: 1.25, body: [turned(FOOT.concat([[.26, .19], [.155, .36], [.115, .6], [.2, .67, 1], [.2, .7, 1], [.115, .72], [.175, .8], [.19, .89], [.145, 1.02], [.06, 1.13], [0, 1.16]]))],
       accent: [foot(), torus(.198, .022, .685), ball(.05, 0, 1.2, 0, 16), at(new T.TorusGeometry(.178, .016, 8, 40).rotateX(Math.PI / 2 - .6), 0, .92, 0)],
-      spin: [at(new T.TorusGeometry(.27, .011, 5, 36).rotateX(Math.PI / 2 + .35), 0, 0, 0), ball(.034, .27, 0, 0, 12)], spinY: .95,
     }),
     r: () => ({
       h: 1, body: [turned(FOOT.concat([[.28, .19], [.225, .32], [.215, .58], [.3, .7, 1], [.3, .83, 1], [.21, .83, 1], [.21, .74, 1], [0, .74]]))].concat(merlons(.205, .3, .82, .12, 5)),
@@ -204,7 +202,7 @@ const Pieces = (() => {
     },
     a: () => {
       const h = horse(.78, .56);
-      return { h: 1.42, body: [turned(FOOT.concat([[.26, .19], [.155, .36], [.125, .54], [.23, .63, 1], [.23, .67, 1], [0, .68]])), h.body], accent: [foot(), torus(.23, .022, .65)].concat(h.accent), spin: [at(new T.TorusGeometry(.34, .012, 5, 36).rotateX(Math.PI / 2 + .3), 0, 0, 0), ball(.036, .34, 0, 0, 12), ball(.036, -.34, 0, 0, 12)], spinY: .95 };
+      return { h: 1.42, body: [turned(FOOT.concat([[.26, .19], [.155, .36], [.125, .54], [.23, .63, 1], [.23, .67, 1], [0, .68]])), h.body], accent: [foot(), torus(.23, .022, .65)].concat(h.accent) };
     },
     z: () => {
       const h = horse(.84, .74);

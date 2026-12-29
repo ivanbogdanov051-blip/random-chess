@@ -1,4 +1,4 @@
-/* ROOK RIOT — rules engine.
+/* RANDOM CHESS — rules engine.
    Pure logic, no DOM. The whole thing lives inside one function so its source can be
    handed to a Web Worker as a Blob (that keeps the game working from file://).
    State is plain JSON and every dice roll comes from state.rng, so two online players

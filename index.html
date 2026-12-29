@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rook Riot</title>
+<meta name="description" content="3D chess that starts normal and doesn't stay that way.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230b2126'/><path d='M8 7h4v3h2V7h4v3h2V7h4v7l-3 2v6l3 3H8l3-3v-6l-3-2z' fill='%23ff7a3d'/></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-screen="menu">
+<canvas id="stage" aria-label="Chess board"></canvas>
+
+<main id="menu">
+  <header>
+    <h1>Rook<br> Riot</h1>
+    <p>Chess that starts normal and doesn't stay that way.</p>
+  </header>
+  <section>
+    <h2 id="l-mode">Play against</h2>
+    <div class="seg" id="mode" role="radiogroup" aria-labelledby="l-mode"></div>
+  </section>
+  <section id="sec-bot">
+    <h2 id="l-bot">Difficulty</h2>
+    <div class="seg" id="bot" role="radiogroup" aria-labelledby="l-bot"></div>
+    <p class="note" id="bot-note"></p>
+  </section>
+  <section id="sec-net" hidden>
+    <h2>Got a code?</h2>
+    <form id="join"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 characters" aria-label="Room code"><button class="btn" type="submit">Join room</button></form>
+    <p class="note" id="join-note"></p>
+  </section>
+  <section>
+    <h2 id="l-chaos">Chaos</h2>
+    <div id="chaos" role="radiogroup" aria-labelledby="l-chaos"></div>
+    <p class="note" id="chaos-note"></p>
+  </section>
+  <section class="two">
+    <div id="sec-side"><h2 id="l-side">You play</h2><div class="seg" id="side" role="radiogroup" aria-labelledby="l-side"></div></div>
+    <div><h2 id="l-set">Piece set</h2><div class="seg" id="set" role="radiogroup" aria-labelledby="l-set"></div></div>
+  </section>
+  <footer>
+    <button class="btn big" id="start">Start game</button>
+    <button class="btn ghost" id="resume" hidden>Continue last game</button>
+    <button class="btn ghost" id="menu-help">How it works</button>
+  </footer>
+</main>
+
+<div id="hud">
+  <nav id="tools" aria-label="Game controls"></nav>
+  <aside id="panel">
+    <div class="plate" id="p-top"></div>
+    <div id="mid">
+      <div id="count"></div>
+      <div id="rules" aria-live="polite"></div>
+    </div>
+    <div class="plate" id="p-bot"></div>
+  </aside>
+  <div id="card" hidden></div>
+</div>
+<div id="toast" role="status"></div>
+<div id="reel" hidden></div>
+<dialog id="dlg"></dialog>
+
+<script src="vendor/three.bundle.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/engine.js"></script>
+<script>const Riot = createEngine();</script>
+<script src="js/audio.js"></script>
+<script src="js/pieces.js"></script>
+<script src="js/view.js"></script>
+<script src="js/net.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -239,6 +239,7 @@ const View = (() => {
       want('ice', !!p.fz, () => { const g = new T.Group(), mat = ICE; for (const [r, x, y, z] of [[.5, 0, .38, 0], [.3, .28, .2, .2], [.28, -.26, .2, -.18], [.24, -.2, .62, .16]]) { const m = new T.Mesh(new T.IcosahedronGeometry(r, 0), mat); m.position.set(x, y, z); m.rotation.set(x * 5, y * 7, z * 4); m.scale.y = 1.15; g.add(m); } return g; });
       const list = [];
       if (p.bomb) list.push(['', '#ff3b2f', '#fff', String(Math.ceil(p.bomb / 2))]);
+      if (p.pox) list.push(['', '#8fbf3f', '#14200a', String(Math.ceil(p.pox / 2))]); if (p.link) list.push(['link', '#f08aa8', '#2a0610']);
       const E1 = Rules.ABILITIES, T1 = Rules.TRAITS;
       if (p.ab) for (const a of p.ab) list.push([E1[a.k].icon, a.cd > 0 ? '#5d6b6e' : '#ffd23f', a.cd > 0 ? '#cfd8d8' : '#1a1206']);
       if (p.tr) for (const k of p.tr) list.push([T1[k].icon, '#8ff0c8', '#0c2a22']);
@@ -358,10 +359,78 @@ const View = (() => {
       const s = B[0] > A[0] ? -1 : 1; Snd.play('blink'); await tw(.24, k => { p.holder.position.x = A[0] + s * 1.1 * k; p.dis(k); }, E.in); at(p, A, B, 1); await tw(.24, k => { p.holder.position.x = B[0] - s * 1.1 * (1 - k); p.dis(1 - k); if (k > .6) hit(); }, E.out); p.dis(0); ripple(B[0], B[1], .4, 2);
     },
   };
+  const steps = (A, B) => Math.max(1, Math.round(Math.max(Math.abs(B[0] - A[0]), Math.abs(B[1] - A[1]))));
+  const mix = (A, B, k) => [lerp(A[0], B[0], k), lerp(A[1], B[1], k)];
+  Object.assign(MOVE, {
+    async elephant(p, A, B, hit, D) { // rears up, leaps, and the whole table feels it
+      const big = D.len > 1.3; await face(p, B[0] - A[0], B[1] - A[1], .18); await tw(.2, k => { p.m.rig.rotation.z = .3 * k; p.y = .12 * k; }, E.out); Snd.play('trumpet');
+      await tw(big ? .46 : .3, (k, l) => { at(p, A, B, k); p.y = .12 * (1 - l) + (big ? 1.5 : .5) * 4 * l * (1 - l) * .8; p.m.rig.rotation.z = lerp(.3, -.16, k); if (l > .85) hit(); }, E.io);
+      p.y = 0; p.m.rig.rotation.z = 0; Snd.play('slam'); Snd.play('boom'); shake(.6); ripple(B[0], B[1], 1.9, 4.6); puff(B[0], B[1], 26, 4.4); settle(p, .55); await wait(.08);
+    },
+    async frog(p, A, B, hit, D) { // deep squat, high arc, splat
+      face(p, B[0] - A[0], B[1] - A[1]); await tw(.15, k => squash(p, 1 - .42 * k), E.out); Snd.play('croak'); const H = D.cap ? 1.9 : .6 + D.len * .45;
+      await tw(.2 + D.len * .09, (k, l) => { at(p, A, B, l); p.y = 4 * H * l * (1 - l); squash(p, 1 + .35 * Math.sin(l * Math.PI)); p.m.rig.rotation.z = .5 - l; if (l > .5) hit(); }, E.lin);
+      p.y = 0; p.m.rig.rotation.z = 0; squash(p, .42); Snd.play('splat'); ripple(B[0], B[1], .55, 2); puff(B[0], B[1], 9, 2); settle(p, .42);
+    },
+    async kangaroo(p, A, B, hit, D) { // builds up speed in short hops, then clears the piece in one bound
+      const n = steps(A, B), run = Math.max(1, n - 2); face(p, B[0] - A[0], B[1] - A[1]);
+      for (let i = 0; i < run; i++) { const a = mix(A, B, i / n), b = mix(A, B, (i + 1) / n); if (n < 3) break; Snd.play('hop'); await tw(.15, (k, l) => { at(p, a, b, l); p.y = 1.3 * l * (1 - l); p.m.rig.rotation.z = .25 - .5 * l; }, E.lin); ripple(b[0], b[1], .3, 1.4); puff(b[0], b[1], 3, 1); }
+      const a = n < 3 ? A : mix(A, B, run / n); await tw(.09, k => squash(p, 1 - .35 * k), E.out); Snd.play('whoosh'); await tw(.42, (k, l) => { at(p, a, B, l); p.y = 4 * 1.9 * l * (1 - l); squash(p, 1.12); p.m.rig.rotation.z = .4 - .9 * l; if (l > .9) hit(); }, E.lin);
+      p.y = 0; p.m.rig.rotation.z = 0; squash(p, .6); Snd.play('thud'); shake(.22); ripple(B[0], B[1], .9, 2.8); puff(B[0], B[1], 12, 2.6); settle(p, .6);
+    },
+    async archer(p, A, B, hit, D) {
+      const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz) || 1;
+      if (!D.shot) { await face(p, dx, dz, .12); Snd.play('hop'); await tw(.3, (k, l) => { at(p, A, B, k); p.y = .35 * Math.sin(l * Math.PI); p.m.rig.rotation.z = -.2 * Math.sin(l * 6.28); }, E.io); p.y = 0; p.m.rig.rotation.z = 0; ripple(B[0], B[1], .3, 1.6); Snd.play('tap'); return; }
+      await face(p, dx, dz, .2); Snd.play('draw'); await tw(.34, k => { p.m.rig.rotation.z = .22 * k; p.m.root.scale.x = 1 - .12 * k; }, E.out); Snd.play('whoosh'); const a = missile(.05, '#6b4a26', 0); a.rotation.set(0, yawOf(dx, dz), 0); a.scale.set(.3, .028, .028);
+      tw(.3, k => { p.m.rig.rotation.z = .22 * (1 - k) - .1 * Math.sin(k * 3.14); p.m.root.scale.x = .88 + .12 * k; }, E.elastic).then(() => { p.m.rig.rotation.z = 0; p.m.root.scale.x = 1; });
+      await tw(.09 + L * .045, k => { a.position.set(lerp(A[0], B[0], k), .62 + .25 * Math.sin(k * 3.14), lerp(A[1], B[1], k)); sparks.add({ x: a.position.x, y: a.position.y, z: a.position.z, vx: 0, vy: 0, vz: 0, life: .25, s: .07, c: col(vein(p)) }); }, E.lin); a.visible = false; hit(); Snd.play('thud'); shake(.15); await wait(.2);
+    },
+    async lich(p, A, B, hit, D) { // drifts, half in this world
+      const end = ribbon(p, vein(p), .1, .9, .6); face(p, B[0] - A[0], B[1] - A[1], .3); Snd.play('ghost'); await tw(.2, k => { p.y = .35 * k; p.dis(.35 * k); }, E.out);
+      await tw(.42 + D.len * .05, (k, l) => { at(p, A, B, k); p.m.rig.rotation.x = .12 * Math.sin(l * 12); if (Math.random() < .7) dust.add({ x: p.holder.position.x + rand(-.2, .2), y: rand(.1, .9), z: p.holder.position.z + rand(-.2, .2), vx: 0, vy: .3, vz: 0, life: .7, s: .2, grow: 1.4, a: .3, c: col(set.side[p.c].b2) }); if (D.len * (1 - k) < .5) hit(); }, E.io);
+      end(); await tw(.2, k => { p.y = .35 * (1 - k); p.dis(.35 * (1 - k)); }, E.in); p.dis(0); p.y = 0; p.m.rig.rotation.x = 0; ripple(B[0], B[1], .35, 2);
+    },
+    async magnet(p, A, B, hit, D) { // lurches forward as if yanked, then hums
+      const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz) || 1; await face(p, dx, dz, .12); Snd.play('hum'); await tw(.22, k => { p.m.rig.rotation.z = -.32 * k; p.holder.position.x = A[0] + rand(-.02, .02); }, E.in);
+      await tw(.13 + L * .035, k => { at(p, A, B, k); if (L * (1 - k) < .6) hit(); burst(p.holder.position.x, .9, p.holder.position.z, 1, '#cfe6ff', { v: 1.6, g: 0, life: .4 }); }, E.in3); Snd.play('clang'); shake(.28); ripple(B[0], B[1], .7, 2.4); tw(.45, k => { p.m.rig.rotation.z = -.32 * (1 - k); }, E.elastic);
+      for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = 1; i < 9; i++) sparks.add({ x: B[0] + x * i * .35, y: .12, z: B[1] + z * i * .35, vx: -x * 2.4, vy: .2, vz: -z * 2.4, life: .4, s: .08, c: col('#cfe6ff') }); await wait(.12);
+    },
+    async serpent(p, A, B, hit, D) { // follows the actual zigzag
+      const dx = B[0] - A[0], dz = B[1] - A[1], n = steps(A, B), alongX = Math.abs(dx) >= Math.abs(dz), sx = Math.sign(alongX ? dx : dz), side = alongX ? dz : dx; const w = n % 2 ? Math.sign(side) : (alongX ? A[1] : A[0]) > 2.9 ? -1 : 1;
+      const pt = i => { const off = i % 2 ? w : 0; return alongX ? [A[0] + sx * i, A[1] + off] : [A[0] + off, A[1] + sx * i]; }; Snd.play('hiss');
+      for (let i = 0; i < n; i++) { const a = pt(i), b = pt(i + 1); face(p, b[0] - a[0], b[1] - a[1], .1); await tw(.17, (k, l) => { at(p, a, b, l); p.m.rig.rotation.x = .2 * Math.sin(l * 6.28); p.m.rig.rotation.z = -.12; if (i === n - 1 && l > .55) hit(); }, E.lin); puff(b[0], b[1], 2, .8); }
+      p.m.rig.rotation.set(0, 0, 0); if (D.cap) { Snd.play('chomp'); await tw(.12, k => { p.m.rig.rotation.z = -.5 * Math.sin(k * 3.14); }); p.m.rig.rotation.z = 0; } settle(p, .85); ripple(B[0], B[1], .3, 1.6);
+    },
+    async tank(p, A, B, hit, D) {
+      const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L; await face(p, dx, dz, .25); Snd.play('engine');
+      if (D.cap) { await wait(.12); Snd.play('cannon'); shake(.4); const mx = A[0] + ux * .6, mz = A[1] + uz * .6; flash(mx, .75, mz, '#ffb066', 30); burst(mx, .7, mz, 18, '#ffb04d', { v: 4, dx: ux * 5, dz: uz * 5 }); tw(.4, k => { p.holder.position.x = A[0] - ux * .22 * (1 - k); p.holder.position.z = A[1] - uz * .22 * (1 - k); p.m.rig.rotation.z = .13 * (1 - k); }, E.out3); const b = missile(.09, '#222', .4); await tw(.06 + L * .025, k => b.position.set(lerp(mx, B[0], k), .65, lerp(mz, B[1], k)), E.lin); b.visible = false; explode(B[0], B[1], .95); hit(); await wait(.32); }
+      const from = [p.holder.position.x, p.holder.position.z]; await tw(.28 + L * .09, k => { at(p, from, B, k); p.y = .02 * Math.abs(Math.sin(time * 40)); p.m.rig.rotation.x = .02 * Math.sin(time * 33); if (Math.random() < .5) puff(p.holder.position.x - ux * .3, p.holder.position.z - uz * .3, 1, .7); ripple(p.holder.position.x, p.holder.position.z, .06, 1); }, E.io); p.y = 0; p.m.rig.rotation.set(0, 0, 0); hit(); tw(.35, k => { p.m.rig.rotation.z = -.09 * (1 - k); }, E.elastic); Snd.play('tap');
+    },
+    async unicorn(p, A, B, hit, D) { // one bound per leap, sparks all the way
+      const gx = Math.round(Math.abs(B[0] - A[0])), gz = Math.round(Math.abs(B[1] - A[1])), g = (a, b) => b ? g(b, a % b) : a, n = Math.max(1, g(gx, gz)); await face(p, B[0] - A[0], B[1] - A[1], .14); const end = ribbon(p, vein(p), .5, 1.2, .5);
+      for (let i = 0; i < n; i++) { const a = mix(A, B, i / n), b = mix(A, B, (i + 1) / n); Snd.play(i ? 'hop' : 'whoosh'); await tw(.33, (k, l) => { at(p, a, b, l); p.y = 4 * 1.25 * l * (1 - l); p.m.rig.rotation.z = .45 - .9 * l; burst(p.holder.position.x, p.y + .5, p.holder.position.z, 1, vein(p), { v: 1, g: 1 }); if (i === n - 1 && l > .85) hit(); }, E.lin); p.y = 0; Snd.play('tap'); ripple(b[0], b[1], .6, 2.1); puff(b[0], b[1], 7, 1.8); }
+      end(); p.m.rig.rotation.z = 0; settle(p, .7); burst(B[0], .3, B[1], 16, vein(p), { v: 3.5 });
+    },
+    async bomber(p, A, B, hit, D) { // waddles with a lit fuse
+      const n = steps(A, B) * 2; face(p, B[0] - A[0], B[1] - A[1]); Snd.play('fuse');
+      for (let i = 0; i < n; i++) { const a = mix(A, B, i / n), b = mix(A, B, (i + 1) / n); await tw(.13, (k, l) => { at(p, a, b, l); p.y = .25 * Math.sin(l * Math.PI); p.m.rig.rotation.x = (i % 2 ? .28 : -.28) * Math.sin(l * Math.PI); burst(p.holder.position.x + .1, 1, p.holder.position.z, 1, '#ffb04d', { v: 1.6, life: .4 }); if (i === n - 1 && l > .6) hit(); }, E.lin); Snd.play('tap'); ripple(b[0], b[1], .25, 1.3); }
+      p.y = 0; p.m.rig.rotation.x = 0; if (D.cap) await tw(.22, k => { p.flash(k); squash(p, 1 + .2 * k); }); else settle(p, .8); p.flash(0);
+    },
+    async wizard(p, A, B, hit, D) { // spins up, is suddenly somewhere else
+      const c = vein(p); Snd.play('magic'); const y0 = p.m.root.rotation.y; const swirl = (X, up) => { for (let i = 0; i < 22; i++) { const a = i / 22 * 12.56; sparks.add({ x: X[0] + Math.cos(a) * .45, y: up ? i / 18 : 1.2 - i / 18, z: X[1] + Math.sin(a) * .45, vx: -Math.sin(a), vy: up ? 1.2 : -.4, vz: Math.cos(a), life: rand(.4, .8), s: .11, c: col(c) }); } };
+      swirl(A, true); await tw(.26, k => { p.m.root.rotation.y = y0 + 9 * k; p.y = .5 * k; p.dis(k); p.m.root.scale.set(1 - .5 * k, 1 + .3 * k, 1 - .5 * k); }, E.in); at(p, A, B, 1); hit(); swirl(B, false); Snd.play('blink');
+      await tw(.3, k => { p.m.root.rotation.y = y0 + 9 * (1 - k); p.y = .5 * (1 - k); p.dis(1 - Math.min(1, k)); p.m.root.scale.set(.5 + .5 * k, 1.3 - .3 * k, .5 + .5 * k); }, E.out); p.dis(0); p.y = 0; ripple(B[0], B[1], .55, 2.4); puff(B[0], B[1], 8, 1.8); settle(p, .85);
+    },
+    async reality(p, A, B, hit, D) { // skips like a broken film, then lands with the weight of the whole world
+      Snd.play('royal'); await tw(.2, k => { p.y = .9 * k; p.m.root.rotation.y += .2; }, E.out); const n = 4;
+      for (let i = 1; i <= n; i++) { const b = mix(A, B, i / n), j = i < n ? .35 : 0; p.dis(.55); await wait(.035); at(p, b, [b[0] + rand(-j, j), b[1] + rand(-j, j)], 1); p.y = .9 + rand(0, j * 2); p.m.root.scale.set(rand(.8, 1.2), rand(.8, 1.25), rand(.8, 1.2)); p.dis(.2); burst(p.holder.position.x, p.y + .7, p.holder.position.z, 9, vein(p), { v: 3, g: 0, life: .45 }); Snd.play('tick'); await wait(.05); }
+      p.dis(0); p.m.root.scale.set(1, 1, 1); at(p, B, B, 1); await tw(.13, k => { p.y = .9 * (1 - k); if (k > .7) hit(); }, E.in3); p.y = 0; squash(p, .65); Snd.play('slam'); shake(.5); ripple(B[0], B[1], 1.4, 8); puff(B[0], B[1], 18, 3.4); settle(p, .65); await wait(.1);
+    },
+  });
   function styleOf(type, A, B) {
     const dx = Math.abs(A[0] - B[0]), dz = Math.abs(A[1] - B[1]), line = dx < .01 || dz < .01, diag = Math.abs(dx - dz) < .01;
     if (type === 'charge') return 'charge'; if (wrapOn && dx > 4.5) return 'warp';
-    return { p: 'pawn', n: 'knight', b: diag ? 'bishop' : 'king', r: line ? 'rook' : 'king', q: 'queen', k: !line && !diag ? 'knight' : 'king', c: line ? 'rook' : 'knight', a: diag ? 'bishop' : 'knight', z: line || diag ? 'queen' : 'knight', x: 'cannon', g: 'phantom', o: 'golem', j: 'jester', d: 'drake' }[type];
+    return { p: 'pawn', n: 'knight', b: diag ? 'bishop' : 'king', r: line ? 'rook' : 'king', q: 'queen', k: !line && !diag ? 'knight' : 'king', c: line ? 'rook' : 'knight', a: diag ? 'bishop' : 'knight', z: line || diag ? 'queen' : 'knight', x: 'cannon', g: 'phantom', o: 'golem', j: 'jester', d: 'drake', e: 'elephant', f: 'frog', h: 'kangaroo', i: 'archer', l: 'lich', m: 'magnet', s: 'serpent', t: 'tank', u: 'unicorn', v: 'bomber', w: 'wizard', y: 'reality' }[type];
   }
   let wrapOn = false;
 
@@ -373,18 +442,22 @@ const View = (() => {
       await tw(1.05, (k, l) => { p.holder.position.x = x + dir[0] * sp * l; p.holder.position.z = z + dir[1] * sp * l; p.y = h * 4 * l * (1 - l) * .62 - 5 * l * l * l; p.m.rig.rotation.z = -w * l; p.m.rig.rotation.x = w * .4 * l; if (l > .75) p.dis((l - .75) * 4); }, E.lin); gone(); return;
     }
     if (how === 'dust') { Snd.play('poof'); await tw(rand(.7, 1.2), k => { p.dis(k); if (Math.random() < .6) dust.add({ x: x + rand(-.25, .25), y: rand(.1, p.m.h), z: z + rand(-.25, .25), vx: rand(.3, 1), vy: rand(.2, .8), vz: rand(-.4, .1), life: 1, s: .1, a: .6, c: col(set.side[p.c].base) }); }, E.lin); gone(); return; }
+    if (how === 'fall') { p.fly = true; Snd.play('fall'); await tw(.7, k => { p.y = -3.4 * k; p.m.rig.rotation.z = 2.4 * k; p.m.rig.rotation.x = 1.2 * k; }, E.in); gone(); return; }
+    if (how === 'wash') { p.fly = true; const w = rand(-1, 1); await tw(rand(.7, .95), (k, l) => { p.holder.position.z = z - 7.5 * k; p.holder.position.x = x + .4 * Math.sin(l * 7 + w); p.y = .3 * Math.sin(l * 9) - (l > .7 ? (l - .7) * 9 : 0); p.m.rig.rotation.x = -4 * k; p.m.rig.rotation.z = w * k * 2; if (l > .75) p.dis((l - .75) * 4); }, E.in); gone(); return; }
+    if (how === 'beam') { p.fly = true; await tw(.75, k => { p.y = 4.4 * k; p.m.root.rotation.y += .22; p.m.root.scale.setScalar(1 - .75 * k); }, E.in); gone(); return; }
+    if (how === 'sold') { Snd.play('coin'); await tw(.3, k => { p.y = .6 * k; p.m.root.scale.setScalar(1 - .95 * k); p.m.root.rotation.y += .3; }, E.in); burst(x, .8, z, 22, '#ffd23f', { v: 3.5, up: 2 }); gone(); return; }
     if (how === 'laser') { burst(x, .6, z, 40, '#ff5a3c', { v: 5 }); p.flash(1.5); shatter(p, dir, .6, 12); await tw(.32, k => { p.dis(k); p.y = .25 * k; }, E.in); gone(); return; }
     Snd.play('shatter'); shatter(p, dir, how === 'boom' ? 1.7 : how === 'meteor' ? 1.9 : 1, 32); burst(x, .5, z, 18, vein(p), { v: 4.5 }); gone();
   }
   const ghosts = [];
-  const FLING = { rook: 1, charge: 1, golem: 1 };
+  const FLING = { rook: 1, charge: 1, golem: 1, elephant: 1, magnet: 1 };
 
   async function actMove(f) {
     const p = pieces.get(f.id); if (!p) return; const A = [p.holder.position.x, p.holder.position.z], B = W(f.to), dx = B[0] - A[0], dz = B[1] - A[1], len = Math.hypot(dx, dz) || 1, dir = [dx / len, dz / len];
     const style = styleOf(f.type, A, B), victim = f.cap && pieces.get(f.cap.id); let done = false; const jobs = [];
-    const hit = () => { if (done) return; done = true; if (victim) jobs.push(kill(victim, FLING[style] ? 'fling' : 'hit', dir)); };
-    lift(p); await MOVE[style](p, A, B, hit, { len, cap: !!victim }); hit(); land(p, f.land); at(p, A, B, 1); unface(p);
-    if (f.land !== f.to) { const L = W(f.land); Snd.play('blink'); await tw(.2, k => { p.m.root.scale.setScalar(1 - .95 * k); p.m.root.rotation.y += .3; }, E.in); at(p, B, L, 1); await tw(.34, k => { p.m.root.scale.setScalar(.05 + .95 * k); p.m.root.rotation.y += .1; }, E.back); ripple(L[0], L[1], .5, 2.2); }
+    const hit = () => { if (done) return; done = true; if (victim) jobs.push(kill(victim, FLING[style] ? 'fling' : 'hit', dir)); }, shot = f.land === f.from;
+    lift(p); await MOVE[style](p, A, B, hit, { len, cap: !!victim, shot }); hit(); land(p, f.land); at(p, A, shot ? A : B, 1); unface(p);  
+    if (f.land !== f.to && !shot) { const L = W(f.land); Snd.play('blink'); await tw(.2, k => { p.m.root.scale.setScalar(1 - .95 * k); p.m.root.rotation.y += .3; }, E.in); at(p, B, L, 1); await tw(.34, k => { p.m.root.scale.setScalar(.05 + .95 * k); p.m.root.rotation.y += .1; }, E.back); ripple(L[0], L[1], .5, 2.2); }
   }
   function lift(p) { p.fly = true; p.liftGoal = 0; p.lift = 0; const t = tiles[p.sq]; if (t && t.on === p) t.on = null; }
   function land(p, sq) { p.sq = sq; p.fly = false; tiles[sq].on = p; }
@@ -395,6 +468,9 @@ const View = (() => {
     else if (f.how === 'blink') { Snd.play('blink'); await tw(.24, k => { p.dis(k); p.m.root.rotation.y += .25; }, E.in); at(p, A, B, 1); burst(B[0], .5, B[1], 26, vein(p), { v: 3.5, g: 0 }); await tw(.3, k => { p.dis(1 - k); p.m.root.rotation.y += .1; }, E.out); p.dis(0); ripple(B[0], B[1], .5, 2.2); unface(p); }
     else if (f.how === 'swap') { Snd.play('whoosh'); const s = f.from < f.to ? 1 : -1, nx = -(B[1] - A[1]) * .22 * s, nz = (B[0] - A[0]) * .22 * s, end = ribbon(p, vein(p), .2, .5, .35); await tw(.62, (k, l) => { at(p, A, B, k); const w = Math.sin(l * Math.PI); p.holder.position.x += nx * w * s; p.holder.position.z += nz * w * s; p.y = 1.5 * w; p.m.root.rotation.y += .12; }, E.io); end(); p.y = 0; Snd.play('tap'); ripple(B[0], B[1], .5, 2); unface(p); settle(p, .8); }
     else if (f.how === 'march') { await wait(Math.abs(B[0]) * .045); Snd.play('hop'); await tw(.26, (k, l) => { at(p, A, B, l); p.y = 1.6 * l * (1 - l); }, E.lin); p.y = 0; Snd.play('tap'); ripple(B[0], B[1], .4, 1.6); settle(p, .75); }
+    else if (f.how === 'spin') { // carried off by the tornado
+      Snd.play('wind'); const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], a0 = rand(0, 6.28); await tw(1.15, (k, l) => { const r = 1.5 * Math.sin(l * Math.PI), a = a0 + l * 15; at(p, A, B, k); p.holder.position.x += Math.cos(a) * r; p.holder.position.z += Math.sin(a) * r; p.y = 3 * Math.sin(l * Math.PI); p.m.rig.rotation.z = Math.sin(l * 13) * .8 * Math.sin(l * Math.PI); p.m.root.rotation.y += .4; for (let i = 0; i < 2; i++) { const q = rand(0, 6.28), h = rand(0, 3), e = .3 + h * .4; dust.add({ x: M[0] + Math.cos(q) * e, y: h, z: M[1] + Math.sin(q) * e, vx: -Math.sin(q) * 4, vy: .8, vz: Math.cos(q) * 4, life: .5, s: .2, grow: 1.3, a: .3, c: col(set.light2) }); } }, E.io); p.y = 0; p.m.rig.rotation.z = 0; Snd.play('thud'); ripple(B[0], B[1], .9, 2.6); puff(B[0], B[1], 10, 2.4); settle(p, .6); }
+    else if (f.how === 'fling') { Snd.play('spring'); await tw(.75, (k, l) => { at(p, A, B, l); p.y = 4 * 2.6 * l * (1 - l); p.m.rig.rotation.z = -12.566 * l; }, E.lin); p.y = 0; p.m.rig.rotation.z = 0; Snd.play('slam'); shake(.3); ripple(B[0], B[1], 1, 3); puff(B[0], B[1], 14, 2.8); settle(p, .5); }
     else if (f.how === 'belt') { await tw(.4, k => at(p, A, B, k), E.io); p.wvz += .5; }
     else if (f.how === 'mirror') { await wait((3.5 - Math.abs(A[0])) * .05 + rand(0, .1)); Snd.play('whoosh'); await tw(.7, (k, l) => { at(p, A, B, k); p.y = (.6 + Math.abs(A[0]) * .35) * Math.sin(l * Math.PI); p.m.rig.rotation.z = (A[0] < B[0] ? -1 : 1) * 6.283 * k; }, E.io); p.m.rig.rotation.z = 0; p.y = 0; ripple(B[0], B[1], .3, 1.4); }
     else if (f.how === 'tilt') { await wait(rand(0, .12)); await tw(.42, k => { at(p, A, B, k); p.wvz += (A[0] - B[0]) * 1.2; }, E.in); puff(B[0], B[1], 3, 1); if (Math.random() < .3) Snd.play('tap'); }
@@ -424,7 +500,7 @@ const View = (() => {
     await tw(.38, k => { p.dis(1 - k); p.m.root.rotation.y = p.yaw + (1 - k) * 5; p.y = .5; }, E.out); p.dis(0); await tw(.1, k => { p.y = .5 * (1 - k); }, E.in); p.y = 0; ripple(x, z, .8, 2.8); puff(x, z, 9, 2); Snd.play('thud'); settle(p, .7);
   }
   async function actSpawn(f) {
-    const p = new PV(f.piece, f.sq); pieces.set(p.id, p); const [x, z] = W(f.sq); p.fly = true; p.dis(1); p.y = 5; await wait(rand(0, .14)); Snd.play('fall'); const end = ribbon(p, vein(p), 0, .8, .25);
+    const p = new PV(f.piece, f.sq); pieces.set(p.id, p); const [x, z] = W(f.sq); p.fly = true; if (f.how === 'rise') { p.y = -1.5; Snd.play('grind'); for (let i = 0; i < 3; i++) puff(x, z, 6, 1.4 + i * .5, '#6b5a52'); await tw(.5, k => { p.y = -1.5 + 1.5 * k; p.m.rig.rotation.x = .12 * Math.sin(k * 25) * (1 - k); }, E.out); p.y = 0; p.m.rig.rotation.x = 0; land(p, f.sq); ripple(x, z, .5, 2); settle(p, .85); return; } p.dis(1); p.y = 5; await wait(rand(0, .14)); Snd.play('fall'); const end = ribbon(p, vein(p), 0, .8, .25);
     await tw(.42, k => { p.y = 5 * (1 - k); p.dis(Math.max(0, .9 - k * 1.4)); }, E.in); end(); p.dis(0); p.y = 0; land(p, f.sq); Snd.play('slam'); shake(.3); ripple(x, z, 1.1, 3.2); puff(x, z, 14, 3); settle(p, .5); await wait(.1);
   }
   async function actTurn(f) {
@@ -438,11 +514,12 @@ const View = (() => {
   }
 
   // Runs of the same effect overlap in a quick cascade instead of queueing up.
+  let run = 0;
   async function batch(list, st, hooks) {
-    for (let i = 0; i < list.length;) { let j = i; while (j < list.length && list[j].t === list[i].t && 'morph spawn stat turn'.includes(list[i].t)) j++; if (j === i) j = i + 1; const gap = Math.min(.13, 1.2 / (j - i)); await Promise.all(list.slice(i, j).map((g, n) => wait(n * gap + .001).then(() => act(g, st, hooks)))); i = j; }
+    const my = run; for (let i = 0; i < list.length && my === run;) { let j = i; while (j < list.length && list[j].t === list[i].t && 'morph spawn stat turn'.includes(list[i].t)) j++; if (j === i) j = i + 1; const gap = Math.min(.13, 1.2 / (j - i)); await Promise.all(list.slice(i, j).map((g, n) => wait(n * gap + .001).then(() => act(g, st, hooks)))); i = j; }
   }
   async function act(f, st, hooks) {
-    switch (f.t) {
+    const my = run; switch (f.t) {
       case 'mv': return actMove(f);
       case 'slide': return actSlide(f);
       case 'seq': return Promise.all(f.list.map((x, i) => wait(i * .09).then(() => act(x, st, hooks))));
@@ -458,20 +535,42 @@ const View = (() => {
       case 'pop': { const p = pieces.get(f.id); if (p) { Snd.play('clang'); const h = p.holder.position; burst(h.x, .7, h.z, 22, '#c9f6ff', { v: 4 }); p.update(Object.assign({}, p.p, { sh: 0 })); } return; }
       case 'boom': { const [x, z] = W(f.sq); explode(x, z, 1.5); await Promise.all(f.list.map(x => act(x, st, hooks))); return wait(.25); }
       case 'stat': { const p = pieces.get(f.piece.id); if (!p) return; p.update(f.piece); if (f.piece.fz) Snd.play('freeze'); if (f.gift) { const h = p.holder.position; burst(h.x, .4, h.z, 16, '#ffd23f', { v: 3, up: 2, g: 3 }); Snd.play('shield'); await tw(.3, k => { p.y = .5 * Math.sin(k * 3.14); }, E.io); p.y = 0; ripple(h.x, h.z, .4, 1.8); } return; }
+      case 'coins': { const [x, z] = W(f.sq); syncItems(st); Snd.play('coin'); burst(x, .7, z, 8 + f.n * 3, '#ffd23f', { v: 3, up: 2.5 }); return; }
+      case 'item': {
+        const [x, z] = W(f.sq); dropItem(f.sq); if (f.k === 'tramp') return; if (f.k === 'mine') { Snd.play('tick'); return wait(.15); }
+        const c = { star: '#ffd23f', potion: '#c58bff', egg: '#f3e3c0', hatch: '#f3e3c0' }[f.k]; Snd.play(f.k === 'egg' ? 'splat' : f.k === 'hatch' ? 'crack' : 'magic'); burst(x, .4, z, 24, c, { v: 4, up: 1.5 }); puff(x, z, 9, 2); ripple(x, z, .5, 2); return wait(.1);
+      }
+      case 'wallfall': { if (hooks && hooks.wallfall) hooks.wallfall(); Snd.play('grind'); shake(.7); if (wall) { const m = wall; wall = null; for (let i = 0; i < 90; i++) { if (shardList.length >= SH) shardList.shift(); shardList.push({ p: V3(rand(-4, 4), rand(.05, .7), rand(-.06, .06)), v: V3(rand(-1.5, 1.5), rand(1, 5), rand(-5, 5)), q: new T.Quaternion().random(), ax: V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), w: rand(5, 14), s: rand(.07, .17), t: 0, life: rand(1.3, 2.4), c: col(Math.random() < .5 ? set.light : set.frame) }); } Snd.play('boom'); for (let i = -4; i <= 4; i++) { puff(i, 0, 8, 3); ripple(i, 0, .8, 2.6); } board.remove(m); } return wait(.9); }
+      case 'shot': { const p = pieces.get((tiles[f.from].on || {}).id), A = W(f.from), B = W(f.to), h = .75; for (let i = 0; i < 3; i++) { Snd.play('tick'); shake(.12); await wait(.24); } if (p) { face(p, B[0] - A[0], B[1] - A[1], .1).then(() => wait(.4)).then(() => unface(p)); } await wait(.12); Snd.play('laser'); beam(V3(A[0], h, A[1]), V3(B[0], h, B[1]), [[.025, '#ffffff', 1], [.07, '#ffd08a', .6]], .3); shake(.3); return wait(.05); }
+      case 'holes': syncStones(st); Snd.play('boom'); shake(.5); return wait(.3);
+      case 'flood': {
+        const x = f.file - 3.5, m = borrow('wave', () => new T.Mesh(new T.CylinderGeometry(.62, .62, .98, 20, 1).rotateZ(Math.PI / 2), new T.MeshPhongMaterial({ color: '#4aa8c8', specular: '#ffffff', shininess: 120, transparent: true, opacity: .78, depthWrite: false }))); Snd.play('wave'); shake(.4);
+        tw(1.1, k => { const z = 6.5 - 13 * k; m.position.set(x, .12, z); m.rotation.x -= .25; m.scale.set(1, 1 + .15 * Math.sin(k * 40), 1); for (let i = 0; i < 4; i++) sparks.add({ x: x + rand(-.5, .5), y: rand(.3, .8), z: z + rand(-.3, .5), vx: rand(-1, 1), vy: rand(1, 3), vz: rand(-1, 2), g: 8, life: .6, s: .08, c: col('#bfeaf5') }); ripple(x, z, .12, 1.3); }, E.lin).then(() => { m.visible = false; }); return wait(.35);
+      }
+      case 'grid': { const x = f.file - 3.5, z = 3.5 - f.row; Snd.play('laser'); shake(.6); const cs = [[.04, '#ffffff', 1], [.12, '#ff6a3c', .7], [.3, '#ff3a1c', .25]]; beam(V3(x, .4, 4.6), V3(x, .4, -4.6), cs, .7); beam(V3(-4.6, .4, z), V3(4.6, .4, z), cs, .7); for (let i = 0; i < 8; i++) { burst(x, .3, i - 3.5, 4, '#ff8a5c', { v: 3 }); burst(i - 3.5, .3, z, 4, '#ff8a5c', { v: 3 }); } return wait(.12); }
+      case 'erupt': { const [x, z] = W(f.sq); syncStones(st); tiles[f.sq].hole = true; Snd.play('boom'); shake(.8); fireball(x, .3, z, 1.6); for (let i = 0; i < 5; i++) { burst(x, .1, z, 22, '#ff8a3d', { v: 3, up: 8, s: 1.6, life: 1.3 }); await wait(.09); } return; }
+      case 'ufo': {
+        const [x, z] = W(f.sq), u = borrow('ufo', () => { const g = T.mergeGeometries([new T.SphereGeometry(.95, 28, 14).scale(1, .24, 1), new T.SphereGeometry(.42, 20, 12).translate(0, .2, 0)].concat(Array.from({ length: 8 }, (_, i) => new T.SphereGeometry(.07, 8, 6).translate(Math.cos(i * .785) * .8, -.09, Math.sin(i * .785) * .8)))); const q = new T.Mesh(g, new T.MeshStandardMaterial({ color: '#b9c4cc', roughness: .22, metalness: .5 })); q.castShadow = true; return q; });
+        const c = borrow('cone', () => new T.Mesh(new T.CylinderGeometry(.3, .55, 1, 20, 1, true), new T.MeshBasicMaterial({ color: '#bff5d0', transparent: true, opacity: .25, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }))); c.visible = false; Snd.play('ufo');
+        await tw(.45, k => { u.position.set(x + 7 * (1 - k), 4.7 + 1.5 * (1 - k), z - 5 * (1 - k)); u.rotation.y += .15; u.rotation.z = .25 * (1 - k); }, E.out3); c.visible = true; c.position.set(x, 2.35, z); tw(.95, k => { u.rotation.y += .15; c.scale.set(1, 4.6, 1); c.material.opacity = .28 * Math.sin(k * 3.14); }, E.lin).then(() => { c.visible = false; return tw(.4, k => { u.position.set(x - 8 * k, 4.7 + 2 * k, z - 4 * k); u.rotation.z = .3 * k; }, E.in); }).then(() => { u.visible = false; }); return wait(.12);
+      }
       case 'impact': {
-        const [x, z] = W(f.sq); Snd.play('fall'); const m = missile(.36, '#2b1a14', .8); await tw(.42, k => { m.position.set(x + 3.4 * (1 - k), 9 * (1 - k) + .2, z - 3 * (1 - k)); m.rotation.x += .2; burst(m.position.x, m.position.y, m.position.z, 2, '#ff8a3d', { v: 1.4, g: 0, life: .6, s: 1.6 }); }, E.in); m.visible = false;
+        const [x, z] = W(f.sq);
+        if (f.big) { Snd.play('fall'); const m = missile(1.3, '#2b1a14', .8); await tw(.75, k => { m.position.set(x + 5 * (1 - k), 13 * (1 - k) + .4, z - 4 * (1 - k)); m.rotation.x += .1; m.rotation.z += .06; burst(m.position.x, m.position.y, m.position.z, 5, '#ff8a3d', { v: 2.4, g: 0, life: .8, s: 2.4 }); }, E.in); m.visible = false; explode(x, z, 2.9); Snd.play('slam'); shake(1); ripple(x, z, 2.6, 8); await Promise.all(f.list.map(q => act(q, st, hooks))); syncStones(st); return wait(.3); }
+        if (f.from !== undefined) { const [X, Z] = W(f.from), m = missile(.2, '#2b1a14', .9); Snd.play('whoosh'); await tw(.6, k => { m.position.set(lerp(X, x, k), .2 + 4 * 2.6 * k * (1 - k), lerp(Z, z, k)); m.rotation.x += .2; burst(m.position.x, m.position.y, m.position.z, 1, '#ff8a3d', { v: 1, g: 0, life: .5, s: 1.4 }); }, E.lin); m.visible = false; explode(x, z, .9); await Promise.all(f.list.map(q => act(q, st, hooks))); return; }
+        Snd.play('fall'); const m = missile(.36, '#2b1a14', .8); await tw(.42, k => { m.position.set(x + 3.4 * (1 - k), 9 * (1 - k) + .2, z - 3 * (1 - k)); m.rotation.x += .2; burst(m.position.x, m.position.y, m.position.z, 2, '#ff8a3d', { v: 1.4, g: 0, life: .6, s: 1.6 }); }, E.in); m.visible = false;
         explode(x, z, 1.05); await Promise.all(f.list.map(q => act(q, st, hooks))); syncStones(st); const lo = tiles[f.sq].low; if (lo.material.uniforms.m.value === MARK.meteor) lo.visible = false; return wait(.08);
       }
       case 'tilt': { Snd.play('grind'); const a = board.rotation.z, b = -f.d * .2; if (f.d) { shake(.3); return tw(.4, k => { board.rotation.z = lerp(a, b, k); }, E.io); } Snd.play('thud'); shake(.35); return tw(.7, k => { board.rotation.z = lerp(a, 0, k); }, E.elastic); }
-      case 'chaos': { shake(.5); if (hooks && hooks.chaos) await hooks.chaos(f); for (const t of tiles) t.q.push({ at: rand(0, .3), v: rand(-2.4, -.6), rx: rand(-1.5, 1.5), rz: rand(-1.5, 1.5) }); syncEnv(st); await batch(f.list, st, hooks); if (hooks && hooks.chaosEnd) await hooks.chaosEnd(f); return; }
+      case 'chaos': { shake(.5); if (hooks && hooks.chaos) await hooks.chaos(f); if (my !== run) return; if (!f.quick) for (const t of tiles) t.q.push({ at: rand(0, .3), v: rand(-2.4, -.6), rx: rand(-1.5, 1.5), rz: rand(-1.5, 1.5) }); if (!f.of || f.at === f.of - 1) syncEnv(st); else syncSoft(f, st); await batch(f.list, st, hooks); if (my !== run) return; if (hooks && hooks.chaosEnd) await hooks.chaosEnd(f); return; }
       default: if (hooks && hooks[f.t]) return hooks[f.t](f);
     }
   }
-  async function play(fx, st, hooks) { mark(null); for (const f of fx) await act(f, st, hooks); sync(st); }
+  async function play(fx, st, hooks) { const my = run; mark(null); for (const f of fx) { await act(f, st, hooks); if (my !== run) return; } sync(st); }
   // Jump straight to a position. Dropping the pending tweens freezes any animation in flight for good.
   function load(st) {
-    tweens.length = 0; ghosts.forEach(p => board.remove(p.holder)); ghosts.length = 0; for (const p of [...pieces.values()]) p.drop(); steppers.length = 0; for (const l of Object.values(pools)) for (const m of l) m.visible = false;
-    for (const m of stones.values()) board.remove(m); stones.clear(); for (const m of crates.values()) board.remove(m); crates.clear(); board.rotation.z = 0; mark(null); sync(st);
+    run++; tweens.length = 0; ghosts.forEach(p => board.remove(p.holder)); ghosts.length = 0; for (const p of [...pieces.values()]) p.drop(); steppers.length = 0; for (const l of Object.values(pools)) for (const m of l) m.visible = false;
+    for (const m of stones.values()) board.remove(m); stones.clear(); for (const m of crates.values()) board.remove(m); crates.clear(); for (const o of items.values()) board.remove(o.m); items.clear(); if (wall) { board.remove(wall); wall = null; } board.rotation.z = 0; mark(null); sync(st);
   }
 
   /* ---------- matching the 3D world to a game state ---------- */
@@ -489,9 +588,41 @@ const View = (() => {
       const m = new T.Mesh(new T.BoxGeometry(.5, .5, .5), crateMat); m.castShadow = true; const [x, z] = W(sq); m.position.set(x, 5, z); m.rotation.y = rand(-.4, .4); board.add(m); crates.set(sq, m); wait(rand(0, .25)).then(() => tw(.4, k => { m.position.y = lerp(5, .25, k); }, E.in)).then(() => { Snd.play('tap'); ripple(x, z, .6, 2); puff(x, z, 8, 2); });
     }
   }
+  /* Coins, stars, mines and other things to step on. */
+  const items = new Map(), GEO = {}; let wall = null;
+  const plainMat = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: .35 }, o));
+  function itemModel(it) {
+    const g = new T.Group(), add = (key, make, mat, y) => { const m = new T.Mesh(GEO[key] = GEO[key] || make(), GEO[key + mat[0]] = GEO[key + mat[0]] || plainMat(...mat)); m.castShadow = true; m.position.y = y; g.add(m); return m; };
+    if (it.k === 'coin') { for (let i = 0; i < it.v; i++) { const c = add('coin', () => new T.CylinderGeometry(.2, .2, .05, 24).rotateX(Math.PI / 2), ['#ffc42e', { roughness: .25, metalness: .4 }], .3); c.position.x = (i - (it.v - 1) / 2) * .16; c.position.y += i % 2 * .1; c.rotation.x = -.75; } }
+    else if (it.k === 'star') add('star', () => Pieces.star(.27, .08), ['#ffcf3a', { roughness: .25, metalness: .3 }], .32).rotation.x = -1.05;
+    else if (it.k === 'mine') { add('mine', () => new T.SphereGeometry(.17, 18, 12).scale(1, .7, 1), ['#2f3238', { roughness: .4 }], .1); add('horn', () => T.mergeGeometries(Array.from({ length: 6 }, (_, i) => new T.CylinderGeometry(.02, .028, .1, 6).rotateZ(-1).translate(.17, .07, 0).rotateY(i * 1.047)).concat(new T.SphereGeometry(.045, 10, 8).translate(0, .13, 0))), ['#e2402f', {}], .1); }
+    else if (it.k === 'tramp') { add('rim', () => new T.TorusGeometry(.35, .05, 8, 28).rotateX(Math.PI / 2), ['#e8503f', {}], .13); add('mat', () => new T.CylinderGeometry(.33, .33, .02, 28), ['#2b3a55', { roughness: .8 }], .13); }
+    else if (it.k === 'potion') { add('flask', () => new T.LatheGeometry([[0, 0], [.15, 0], [.18, .06], [.16, .16], [.06, .26], [.055, .36], [.08, .38], [0, .38]].map(p => new T.Vector2(...p)), 20), ['#a45be0', { roughness: .12 }], .04); add('cork', () => new T.CylinderGeometry(.05, .045, .08, 10), ['#a87844', { roughness: .9 }], .45); }
+    else if (it.k === 'egg') { const m = add('egg', () => new T.LatheGeometry(Array.from({ length: 14 }, (_, i) => { const a = i / 13 * Math.PI; return new T.Vector2(Math.sin(a) * (.19 + .035 * Math.cos(a)), .27 - Math.cos(a) * .27); }), 22), [set.side[it.c].base, { roughness: .3 }], .02); m.rotation.z = .08; }
+    return g;
+  }
+  function dropItem(sq) { const o = items.get(sq); if (o) { items.delete(sq); board.remove(o.m); } }
+  function syncItems(st) {
+    const want = new Map((st.items || []).map(i => [i.sq, i])); for (const [sq, o] of items) if (!want.has(sq) || want.get(sq).k !== o.k) dropItem(sq);
+    for (const [sq, it] of want) if (!items.has(sq)) { const m = itemModel(it), [x, z] = W(sq), o = { m, k: it.k, spin: 'coin star potion'.includes(it.k) }; m.position.set(x, 4, z); board.add(m); items.set(sq, o); wait(rand(0, .3)).then(() => tw(.38, k => { m.position.y = 4 * (1 - k); }, E.in)).then(() => { m.position.y = 0; Snd.play('tap'); ripple(x, z, .35, 1.6); }); }
+  }
+  function syncWall(st) {
+    if (!(st.wall > 0)) { if (wall) { board.remove(wall); wall = null; } return; } if (wall) return;
+    const g = []; for (let r = 0; r < 3; r++) for (let i = 0; i < (r % 2 ? 9 : 8); i++) { const end = r % 2 && (i === 0 || i === 8), w = end ? .47 : .97; g.push(new T.RoundedBoxGeometry(w, .2, .2, 2, .03).translate(r % 2 ? i === 0 ? -3.76 : i === 8 ? 3.76 : i - 4 : i - 3.5, .11 + r * .215, 0)); }
+    wall = new T.Mesh(T.mergeGeometries(g), board.userData.wallMat = board.userData.wallMat || plainMat('#fff', { roughness: .7 })); wall.material.color.set(set.light2).lerp(col(set.frame), .35); wall.castShadow = wall.receiveShadow = true; board.add(wall); const m = wall; m.position.y = 5; tw(.5, k => { m.position.y = 5 * (1 - k); }, E.in).then(() => { Snd.play('slam'); shake(.4); for (let i = -4; i <= 4; i += 2) ripple(i, 0, .6, 2.4); });
+  }
+  let disco = false, sway = 0, swayGoal = 0, beat = 0;
+  function stepExtras(dt) {
+    for (const o of items.values()) if (o.spin) { o.m.rotation.y += dt * 1.8; }
+    sway += (swayGoal - sway) * Math.min(1, dt * 1.5);
+    if (disco && (beat -= dt) <= 0) { beat = .42; const h = Math.random(); tiles.forEach((t, i) => tileMesh.setColorAt(i, new T.Color().setHSL((h + ((i * 7) % 5) * .2) % 1, .42, t.light ? .74 : .46))); tileMesh.instanceColor.needsUpdate = true; }
+  }
+  function setDisco(on) { if (disco === on) return; disco = on; beat = 0; if (!on) { tiles.forEach((t, i) => tileMesh.setColorAt(i, col(t.light ? set.light : set.dark))); tileMesh.instanceColor.needsUpdate = true; } }
+  // During a rapid run of events the final state is not true yet, so only the parts that can be shown early are.
+  function syncSoft(f, st) { if ('minefield eggs stars tramps potions crates walls'.split(' ').includes(f.id)) { syncItems(st); syncCrates(st); syncStones(st); } }
   let lowMarks = {};
   function syncEnv(st) {
-    syncStones(st); syncCrates(st); wrapOn = !!st.f.wrap; darkGoal = st.f.dark ? 1 : 0; bigGoal = st.f.big ? .55 : 0; lowMarks = {};
+    syncStones(st); syncCrates(st); syncItems(st); syncWall(st); setDisco(!!st.f.disco); swayGoal = st.f.dizzy ? 1 : 0; wrapOn = !!st.f.wrap; darkGoal = st.f.dark ? 1 : 0; bigGoal = st.f.big ? .55 : 0; lowMarks = {};
     if (st.last) { lowMarks[st.last.from] = [MARK.last, '#ffd23f']; lowMarks[st.last.to] = [MARK.last, '#ffd23f']; }
     const belt = st.rules.find(r => r.id === 'conveyor'); if (belt) for (let f = 0; f < 8; f++) lowMarks[belt.row * 8 + f] = [MARK.belt, '#ffe2a6'];
     if (st.f.hill) for (const s of Rules.HILL) lowMarks[s] = [MARK.hover, '#7dffcf'];
@@ -525,7 +656,7 @@ const View = (() => {
     // Distance that fits the board into whatever the panels leave free.
     const needH = (4.65 * Math.sin(cam.el) + .55) / (tan * fh / h) + 1.6 * Math.cos(cam.el), needW = 4.75 / (tan * fw / h) + 3.6 * Math.cos(cam.el), d = Math.max(needH, needW) * cam.zoom;
     cam.trauma = Math.max(0, cam.trauma - dt * 1.7); const q = cam.trauma * cam.trauma * .34, n = i => Math.sin(time * (31 + i * 7) + i * 13) * q;
-    camera.position.set(Math.sin(cam.az) * Math.cos(cam.el) * d + n(1), Math.sin(cam.el) * d + n(2), Math.cos(cam.az) * Math.cos(cam.el) * d + n(3)); camera.lookAt(n(4) * .5, .1 + n(5) * .5, n(6) * .5); camera.rotateZ(n(7) * .06); cam.azN = cam.az;
+    camera.position.set(Math.sin(cam.az) * Math.cos(cam.el) * d + n(1), Math.sin(cam.el) * d + n(2), Math.cos(cam.az) * Math.cos(cam.el) * d + n(3)); camera.lookAt(n(4) * .5, .1 + n(5) * .5, n(6) * .5); camera.rotateZ(n(7) * .06 + sway * .07 * Math.sin(time * .9)); cam.azN = cam.az;
     camera.aspect = w / h; camera.setViewOffset(w, h, (p.r - p.l) / 2, (p.b - p.t) / 2, w, h);
   }
   function setSide(c, menu) { cam.side = c; cam.menu = !!menu; if (menu) { cam.elG = .5; cam.azG = cam.az; cam.zoomG = .92; } else { cam.azG = near(cam.az, c ? Math.PI : 0); cam.elG = 1.0; cam.zoomG = 1; } }
@@ -563,7 +694,7 @@ const View = (() => {
     const old = envTex; envTex = pmrem.fromScene(s, .03).texture; scene.environment = envTex; if (old) old.dispose();
   }
   function useSet(name) {
-    set = Pieces.SETS[name] || Pieces.SETS.kiln; thumbs.clear(); todo.length = 0; for (const t of 'kqrbnpcazxgojd') for (const c of [0, 1]) todo.push([t, c]);
+    set = Pieces.SETS[name] || Pieces.SETS.kiln; thumbs.clear(); todo.length = 0; for (const t of 'kqrbnpcazxgojdefhilmstuvwy') for (const c of [0, 1]) todo.push([t, c]); todo.push(['y', 2]);
     tiles.forEach((t, i) => tileMesh.setColorAt(i, col(t.light ? set.light : set.dark))); tileMesh.instanceColor.needsUpdate = true;
     const f = board.userData.frame.userData.u; f.uBase.value.set(set.frame); f.uB2.value.set(set.dark); coreMat.uniforms.c.value.set(set.core); for (const m of board.userData.meter) m.uniforms.c.value.set(set.core);
     const u = sky.material.uniforms; u.a.value.set(set.sky[0]); u.b.value.set(set.sky[1]); u.c.value.set(set.sky[2]); keyLight.color.set(set.key); rimLight.color.set(set.rim); hemi.color.set(set.sky[2]); hemi.groundColor.set(set.sky[0]);
@@ -586,7 +717,7 @@ const View = (() => {
   let warm = null, frames = 0; const todo = [];
   function warmUp() {
     const g = warm = new T.Group(); g.scale.setScalar(.0001); g.userData.n = 3; scene.add(g); const put = m => { m.frustumCulled = false; g.add(m); };
-    put(new T.Mesh(SHIELD_GEO, SHIELD)); put(new T.Mesh(SHIELD_GEO, ICE)); put(new T.Sprite(new T.SpriteMaterial({ map: iconTex('', '#fff', '#000', '1'), transparent: true, toneMapped: false })));
+    put(new T.Mesh(SHIELD_GEO, SHIELD)); put(new T.Mesh(SHIELD_GEO, ICE)); put(new T.Mesh(SHIELD_GEO, plainMat('#fff'))); put(new T.Sprite(new T.SpriteMaterial({ map: iconTex('', '#fff', '#000', '1'), transparent: true, toneMapped: false })));
     fireball(0, -3, 0, .001); beam(V3(0, -3, 0), V3(.01, -3, 0), [[.001, '#fff', .1]], .1); ribbon({ holder: { position: V3(0, -3, 0) }, y: 0 }, '#000', 0, .001, .1)(); const m = missile(.001, '#000', 0); m.position.y = -3; wait(.3).then(() => { m.visible = false; }); sparks.add({ x: 0, y: -3, z: 0, vx: 0, vy: 0, vz: 0, life: .3, s: .001, c: col('#000') }); dust.add({ x: 0, y: -3, z: 0, vx: 0, vy: 0, vz: 0, life: .3, s: .001, c: col('#000') });
     shardList.push({ p: V3(0, -3, 0), v: V3(0, 0, 0), q: new T.Quaternion(), ax: V3(0, 1, 0), w: 0, s: .001, t: 0, life: .3, c: col('#000') });
     for (const t of tiles) t.top.visible = false; const k = new T.Mesh(markGeo, tiles[0].top.material); put(k);
@@ -604,7 +735,7 @@ const View = (() => {
     // If the machine struggles, quietly trade resolution for smoothness.
     if (real < .5 && time > 4) { slow = real > .036 ? slow + 1 : Math.max(0, slow - 2); if (slow > 70 && pr > .75) { pr = Math.max(.75, pr * .8); slow = 0; resize(); } else if (slow > 160 && quality === 'high') setQuality('low'); }
     stepTweens(Math.min(real, .1)); for (let n = 0; n < 2; n++) stepTiles(dt / 2); for (const p of pieces.values()) p.step(dt); for (let i = ghosts.length - 1; i >= 0; i--) { if (ghosts[i].ghosted) ghosts.splice(i, 1); else ghosts[i].step(dt); } for (let i = steppers.length - 1; i >= 0; i--) if (steppers[i](dt)) steppers.splice(i, 1);
-    stepShards(dt); sparks.step(dt); dust.step(dt); jitterAmt += (jitterGoal - jitterAmt) * Math.min(1, dt * 3); meterNow += (meterGoal - meterNow) * Math.min(1, dt * 4); meter.value = meterNow;
+    stepExtras(dt); stepShards(dt); sparks.step(dt); dust.step(dt); jitterAmt += (jitterGoal - jitterAmt) * Math.min(1, dt * 3); meterNow += (meterGoal - meterNow) * Math.min(1, dt * 4); meter.value = meterNow;
     dark += (darkGoal - dark) * Math.min(1, dt * 2.5); const b = Pieces.shared.uBig; b.value += (bigGoal - b.value) * Math.min(1, dt * 4); keyLight.intensity = 2.3 * (1 - dark * .8); rimLight.intensity = 1.5 * (1 - dark * .6); hemi.intensity = .3 * (1 - dark * .75); scene.environmentIntensity = .72 * (1 - dark * .68); sky.material.uniforms.d.value = dark;
     for (const d of decor) { d.rotation.y += dt * d.userData.s; d.rotation.x += dt * d.userData.s * .4; d.position.y = d.userData.y + Math.sin(time * .2 + d.userData.p) * .8; }
     stepCamera(dt); if (tweens.length || shardList.length || stir) calm = 0; else calm++; stir = false; if (calm < 6 || calm % 30 === 0) renderer.shadowMap.needsUpdate = true;

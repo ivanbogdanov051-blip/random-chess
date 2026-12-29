@@ -52,11 +52,11 @@ function createEngine() {
 
   const LEVELS = [
     { name: 'Classic', blurb: 'Plain chess. No surprises.', every: 0, tier: 0, cap: 0 },
-    { name: 'Mild', blurb: 'A small twist every 6 turns or so.', every: 11, tier: 1, cap: 2 },
-    { name: 'Spicy', blurb: 'New pieces, portals and powers.', every: 9, tier: 2, cap: 3 },
-    { name: 'Wild', blurb: 'Bombs, meteors, tilting boards.', every: 7, tier: 3, cap: 4 },
-    { name: 'Unhinged', blurb: 'Traitors, clowns, constant trouble.', every: 5, tier: 4, cap: 5 },
-    { name: 'Meltdown', blurb: 'Several disasters at once. Good luck.', every: 3, tier: 5, cap: 7 },
+    { name: 'Mild', blurb: 'A small twist every few turns.', every: 9, tier: 1, cap: 3 },
+    { name: 'Spicy', blurb: 'New pieces, portals and powers.', every: 7, tier: 2, cap: 4 },
+    { name: 'Wild', blurb: 'Bombs, meteors, tilting boards.', every: 5, tier: 3, cap: 5 },
+    { name: 'Unhinged', blurb: 'Traitors, black holes, constant trouble.', every: 3, tier: 4, cap: 6 },
+    { name: 'Meltdown', blurb: 'Three disasters at once, over and over.', every: 3, tier: 5, cap: 8 },
   ];
 
   /* ---------- helpers ---------- */
@@ -93,7 +93,7 @@ function createEngine() {
   function newGame(level, seed) {
     const s = {
       b: Array(64).fill(null), turn: 0, ply: 0, ep: null, rng: seed >>> 0, nextId: 1,
-      level, nextIn: LEVELS[level].every, rules: [], f: {}, blocks: [], bk: null, portal: null, meteors: [],
+      level, nextIn: LEVELS[level].every, rules: [], f: {}, blocks: [], bk: null, portal: null, meteors: [], crates: [],
       extra: [0, 0], promos: ['q', 'r', 'b', 'n'], lost: [[], []], half: 0, keys: {}, result: null, last: null,
     };
     const back = 'rnbqkbnr';
@@ -147,7 +147,7 @@ function createEngine() {
   }
   function hops(from, p, list, mode) { for (let i = 0; i < list.length; i++) hop(from, p, list[i][0], list[i][1], mode); }
   function slide(from, p, dirs, max) {
-    const wrap = F.wrap, ice = F.ice;
+    const wrap = F.wrap, ice = F.ice, ghost = F.ghostwalk;
     for (let i = 0; i < dirs.length; i++) {
       const df = dirs[i][0], dr = dirs[i][1];
       let f = from & 7, r = from >> 3, last = -1;
@@ -158,7 +158,7 @@ function createEngine() {
         const to = r * 8 + f;
         if (to === from || (BK && BK[to])) break;
         const v = B[to];
-        if (v) { if (v.c !== p.c && canHit(v)) push(from, to, to); break; }
+        if (v) { if (v.c === p.c && ghost) continue; if (v.c !== p.c && canHit(v)) push(from, to, to); break; }
         if (ice) last = to; else if (!CAPS) push(from, to, -1);
       }
       if (ice && last >= 0 && !CAPS) push(from, last, -1);
@@ -239,9 +239,9 @@ function createEngine() {
       case 'o': slide(from, p, ALL8, 2); break;
       case 'd': hops(from, p, FLY, 0); break;
       case 'k':
-        hops(from, p, ALL8, 0);
+        if (F.caffeine) slide(from, p, ALL8, 2); else hops(from, p, ALL8, 0);
         if (F.gallop & bit) hops(from, p, KNIGHT, 0);
-        if (!CAPS && !p.m && (from & 7) === 4 && rel(from, p.c) === 0) {
+        if (!CAPS && !p.m && !F.caffeine && (from & 7) === 4 && rel(from, p.c) === 0) {
           for (const side of [7, 0]) {
             const rs = from - 4 + side, R = B[rs];
             if (!R || R.t !== 'r' || R.c !== p.c || R.m) continue;
@@ -252,7 +252,7 @@ function createEngine() {
         }
         break;
     }
-    if (p.tr && p.tr.indexOf('spring') >= 0) hops(from, p, KNIGHT, 0);
+    if (((p.tr && p.tr.indexOf('spring') >= 0) || (F.knightmare && p.t !== 'k')) && 'ncaz'.indexOf(t) < 0) hops(from, p, KNIGHT, 0);
   }
 
   function ray(from, d, max) { // first occupied square, or -1
@@ -488,6 +488,8 @@ function createEngine() {
       if (hold) { t.rules = t.rules.map(r => r.id === id ? Object.assign({}, r, { left: 1 }) : r); return; }
       t.rules = t.rules.filter(r => r.id !== id); f.push({ t: 'expire', id });
     });
+    const belt = s.rules.find(r => r.id === 'conveyor');
+    if (belt && belt.left % 2 === 0) { const got = attempt(s, (t, f) => roll(t, belt.row, f)); if (got) for (const g of got) fx.push(g); }
     s.blocks = s.blocks.map(b => Object.assign({}, b, { left: b.left - 1 }));
     expire(t => t.blocks.filter(b => b.left <= 0).map(b => b.sq), (t, sq, f, hold) => {
       if (hold) { t.blocks.find(b => b.sq === sq).left = 1; return; }
@@ -513,7 +515,7 @@ function createEngine() {
       const got = attempt(s, (t, f) => {
         t.meteors = t.meteors.filter(x => x.sq !== m.sq);
         const list = []; kill(t, m.sq, 'meteor', list); f.push({ t: 'impact', sq: m.sq, list });
-        if (!t.b[m.sq] && !t.blocks.some(b => b.sq === m.sq) && !(t.portal && (t.portal.a === m.sq || t.portal.b === m.sq))) t.blocks.push({ sq: m.sq, kind: 2, left: 8 });
+        if (!t.b[m.sq] && !t.blocks.some(b => b.sq === m.sq) && !(t.portal && (t.portal.a === m.sq || t.portal.b === m.sq))) { t.blocks.push({ sq: m.sq, kind: 2, left: 8 }); t.crates = t.crates.filter(q => q !== m.sq); }
       });
       if (got) for (const g of got) fx.push(g); else s.meteors.find(x => x.sq === m.sq).left = 1;
     }
@@ -522,6 +524,16 @@ function createEngine() {
       if (got) for (const g of got) fx.push(g);
     }
     refresh(s);
+  }
+
+  // Conveyor belt: the row moves one square right, the last piece comes back in on the left. Kings stand still.
+  function roll(s, row, fx) {
+    const at = f => row * 8 + f, b = s.b, free = i => !b[i] && !(s.bk && s.bk[i]), end = b[at(7)], list = [];
+    const go = (p, from, to) => { b[to] = Object.assign({}, p, { m: true }); list.push({ t: 'slide', id: p.id, from, to, how: to < from ? 'blink' : 'belt' }); };
+    const wraps = end && end.t !== 'k'; if (wraps) b[at(7)] = null;
+    for (let f = 6; f >= 0; f--) { const p = b[at(f)]; if (p && p.t !== 'k' && free(at(f + 1))) { b[at(f)] = null; go(p, at(f), at(f + 1)); } }
+    if (wraps) { if (!free(at(0))) return false; go(end, at(7), at(0)); }
+    if (!list.length) return false; s.ep = null; fx.push({ t: 'par', list });
   }
 
   function play(st, act) {
@@ -536,7 +548,7 @@ function createEngine() {
       const p = s.b[i];
       if (p && p.c === c && p.ab && p.ab.some(a => a.cd > 0)) {
         const used = mv.k === 'a' && p.id === st.b[mv.from].id ? mv.ab : '';
-        s.b[i] = Object.assign({}, p, { ab: p.ab.map(a => a.cd > 0 && a.k !== used ? { k: a.k, cd: a.cd - 1 } : a) });
+        s.b[i] = Object.assign({}, p, { ab: p.ab.map(a => a.cd > 0 && a.k !== used ? { k: a.k, cd: Math.max(0, a.cd - (s.f.overclock ? 2 : 1)) } : a) });
       }
     }
     if (!s.result && s.f.recycle) for (const d of dead) if (d.t !== 'p') {
@@ -546,6 +558,10 @@ function createEngine() {
         const sq = pick(t, spots), n = make(t, 'p', d.c); t.b[sq] = n; f.push({ t: 'spawn', piece: n, sq });
       });
       if (got) for (const g of got) fx.push(g);
+    }
+    for (const sq of s.crates) if (s.b[sq]) { // first piece to step on a crate opens it
+      s.crates = s.crates.filter(q => q !== sq); fx.push({ t: 'loot', sq });
+      if (plain(s.b[sq])) { s.b[sq] = Object.assign({}, s.b[sq]); grant(s, sq); fx.push({ t: 'stat', piece: s.b[sq], sq, gift: true }); }
     }
     refresh(s); settle(s);
     if (!s.result) {
@@ -560,7 +576,7 @@ function createEngine() {
   const mat = (s, c) => { let v = 0; for (const p of s.b) if (p && p.c === c) v += TYPES[p.t].v; return v; };
   const underdog = s => { const d = mat(s, 0) - mat(s, 1); const u = d > 0 ? 1 : d < 0 ? 0 : ri(s, 2); return rnd(s) < 0.7 ? u : 1 - u; };
   const where = (s, fn) => { const o = []; for (let i = 0; i < 64; i++) if (fn(s.b[i], i)) o.push(i); return o; };
-  const open = (s, i) => !s.b[i] && !(s.bk && s.bk[i]) && !(s.portal && (s.portal.a === i || s.portal.b === i)) && !s.meteors.some(m => m.sq === i);
+  const open = (s, i) => !s.b[i] && !(s.bk && s.bk[i]) && !(s.portal && (s.portal.a === i || s.portal.b === i)) && !s.meteors.some(m => m.sq === i) && s.crates.indexOf(i) < 0;
   const homeSpots = (s, c, deep) => where(s, (p, i) => open(s, i) && rel(i, c) < deep);
 
   const LIKES = { p: ['charge', 'charge', 'recruit', 'blink', '+bayonet', '+bayonet'], n: ['laser', 'laser', 'laser', 'shock', 'grenade'], b: ['convert', 'freeze', 'laser', 'blink'], r: ['shock', 'grenade', 'shield', '+spring'], q: ['freeze', 'blink', 'swap', '+spring'] };
@@ -633,6 +649,37 @@ function createEngine() {
         for (const sq of l) s.blocks.push({ sq, kind: 1, left: 14 }); s.ep = null;
       }
     },
+    crates: {
+      tier: 1, w: 4, name: 'Loot crates', icon: 'package-open', desc: 'Three crates appear. Land on one to give that piece an ability.', run(s) {
+        if (s.crates.length) return false; const l = shuffle(s, where(s, (p, i) => open(s, i) && rel(i, 0) > 1 && rel(i, 0) < 6)).slice(0, 3); if (l.length < 3) return false; s.crates = l;
+      }
+    },
+    quake: {
+      tier: 2, w: 3, name: 'Earthquake', icon: 'waves', desc: 'Pieces stumble onto neighbouring squares.', run(s, fx) {
+        const list = [];
+        for (const i of shuffle(s, where(s, p => p && p.t !== 'k'))) {
+          if (list.length >= 7) break; const o = NEAR[i].filter(q => open(s, q) && !(s.b[i].t === 'p' && (q < 8 || q > 55))); if (!o.length) continue;
+          const to = pick(s, o), p = s.b[i]; s.b[i] = null; s.b[to] = p; p.m = true; list.push({ t: 'slide', id: p.id, from: i, to, how: 'push' });
+        }
+        // a square freed by one piece may be taken by a later one, so play these in order
+        if (list.length < 3) return false; s.ep = null; fx.push({ t: 'seq', list });
+      }
+    },
+    clone: {
+      tier: 2, w: 3, name: 'Copy machine', icon: 'copy-plus', desc: 'One piece on each side gets a twin right next to it.', run(s, fx) {
+        for (const c of [0, 1]) {
+          const room = i => NEAR[i].filter(q => open(s, q) && !(s.b[i].t === 'p' && (q < 8 || q > 55)));
+          const l = where(s, (p, i) => p && p.c === c && p.t !== 'k' && room(i).length); if (!l.length) return false; const i = pick(s, l); spawn(s, pick(s, room(i)), s.b[i].t, c, fx);
+        }
+      }
+    },
+    rain: {
+      tier: 2, w: 3, name: 'Pawn rain', icon: 'cloud-rain', desc: 'Three pawns per side fall from the sky, anywhere.', run(s, fx) {
+        const l = shuffle(s, where(s, (p, i) => open(s, i) && rel(i, 0) > 1 && rel(i, 0) < 6)).slice(0, 6); if (l.length < 6) return false; l.forEach((q, i) => spawn(s, q, 'p', i % 2, fx));
+      }
+    },
+    ghostwalk: { tier: 2, w: 2, name: 'Ghost walk', icon: 'ghost', desc: 'Rooks, bishops and queens glide through their own pieces.', run: lasting('ghostwalk', 10) },
+    caffeine: { tier: 2, w: 2, name: 'Caffeinated kings', icon: 'coffee', desc: 'Kings can move two squares in a straight line.', run: lasting('caffeine', 20) },
     reinforce: {
       tier: 2, w: 4, name: 'Reinforcements', icon: 'swords', desc: 'Both sides receive the same new piece.', run(s, fx, info) {
         const t = pick(s, ['x', 'g', 'o', 'j', 'd', 'a', 'x', 'd']);
@@ -695,6 +742,38 @@ function createEngine() {
         if (list.length < 3) return false; s.ep = null; fx.push({ t: 'tilt', d }, { t: 'par', list }, { t: 'tilt', d: 0 });
       }
     },
+    conveyor: {
+      tier: 3, w: 3, name: 'Conveyor belt', icon: 'arrow-right-left', desc: 'One row slides a square to the right every turn. Kings stand firm.', run(s, fx, info) {
+        if (s.rules.some(r => r.id === 'conveyor')) return false; const row = 2 + ri(s, 4); s.rules.push({ id: 'conveyor', side: -1, left: 16, max: 16, row });
+        info.text = 'Row ' + (row + 1) + ' slides one square to the right every turn. Kings stand firm.';
+      }
+    },
+    lightning: {
+      tier: 3, w: 4, name: 'Lightning storm', icon: 'cloud-lightning', desc: 'Four pieces are struck. Some gain a power, some don\'t survive.', run(s, fx) {
+        const l = shuffle(s, where(s, p => p && p.t !== 'k')).slice(0, 4); if (l.length < 4) return false;
+        l.forEach((i, n) => { fx.push({ t: 'bolt', sq: i }); if (n % 2 && plain(s.b[i])) { grant(s, i); fx.push({ t: 'stat', piece: s.b[i], sq: i, gift: true }); } else kill(s, i, 'laser', fx); }); s.ep = null;
+      }
+    },
+    mirror: {
+      tier: 3, w: 2, name: 'Mirror world', icon: 'flip-horizontal-2', desc: 'The whole board flips left to right.', run(s, fx) {
+        if (s.blocks.length) return false; const b = Array(64).fill(null), list = [];
+        for (const i of where(s, p => p)) { const to = i ^ 7; b[to] = s.b[i]; b[to].m = true; list.push({ t: 'slide', id: b[to].id, from: i, to, how: 'mirror' }); }
+        s.b = b; s.ep = null; fx.push({ t: 'par', list });
+      }
+    },
+    knightmare: { tier: 3, w: 3, name: 'Knightmare', icon: 'rabbit', desc: 'Every piece except the kings can also jump like a knight.', run: lasting('knightmare', 6) },
+    overclock: {
+      tier: 3, w: 2, name: 'Overclock', icon: 'gauge', desc: 'Every ability is ready now and recharges twice as fast.', run(s, fx, info) {
+        const l = where(s, p => p && p.ab); if (l.length < 2 || lasting('overclock', 20)(s, fx, info) === false) return false;
+        for (const i of l) { s.b[i].ab.forEach(a => { a.cd = 0; }); fx.push({ t: 'stat', piece: s.b[i], sq: i, gift: true }); }
+      }
+    },
+    tax: {
+      tier: 3, w: 2, name: 'Wealth tax', icon: 'scale', desc: 'The richer side\'s best piece is cut down to a pawn.', run(s, fx, info) {
+        const d = mat(s, 0) - mat(s, 1); if (!d) return false; const c = d > 0 ? 0 : 1, l = where(s, p => p && p.c === c && p.t !== 'k' && p.t !== 'p').sort((a, b) => TYPES[s.b[b].t].v - TYPES[s.b[a].t].v);
+        if (!l.length || rel(l[0], c) === 7) return false; info.side = c; info.text = (c ? 'Black' : 'White') + ' is ahead, so its ' + TYPES[s.b[l[0]].t].name + ' is cut down to a pawn.'; morph(s, l[0], 'p', fx);
+      }
+    },
     volatile: { tier: 3, w: 3, name: 'Volatile captures', icon: 'flame', desc: 'Every capture explodes. Only pawns and kings survive next to one.', run: lasting('volatile', 12) },
     theft: { tier: 3, w: 2, name: 'Identity theft', icon: 'venetian-mask', desc: 'Capture something stronger and become it.', run: lasting('theft', 20) },
     bomb: {
@@ -743,6 +822,33 @@ function createEngine() {
         for (const c of [0, 1]) { const l = where(s, p => p && p.t === 'p' && p.c === c).sort((a, b) => rel(b, c) - rel(a, c)); if (!l.length) return false; morph(s, l[0], pick(s, ['c', 'a', 'x', 'd', 'j', 'q', 'g']), fx); }
       }
     },
+    blackhole: {
+      tier: 4, w: 3, name: 'Black hole', icon: 'circle-dot', desc: 'It swallows everything next to it and drags the rest closer.', run(s, fx) {
+        const l = where(s, (p, i) => open(s, i) && rel(i, 0) > 1 && rel(i, 0) < 6); if (!l.length) return false; const h = pick(s, l), pull = [], gone = [];
+        for (const i of NEAR[h]) if (s.b[i] && s.b[i].t !== 'k') { const p = s.b[i]; p.sh = 0; s.b[i] = null; s.b[h] = p; pull.push({ t: 'slide', id: p.id, from: i, to: h, how: 'push' }); kill(s, h, 'dust', gone); }
+        for (const i of where(s, (p, i) => p && p.t !== 'k' && cheb(i, h) === 2)) {
+          const to = i + Math.sign((h & 7) - (i & 7)) + 8 * Math.sign((h >> 3) - (i >> 3)); if (!open(s, to)) continue;
+          const p = s.b[i]; s.b[i] = null; s.b[to] = p; p.m = true; pull.push({ t: 'slide', id: p.id, from: i, to, how: 'push' });
+        }
+        if (pull.length < 2) return false; s.blocks.push({ sq: h, kind: 2, left: 10 }); s.ep = null; fx.push({ t: 'par', list: pull }, { t: 'par', list: gone });
+      }
+    },
+    exchange: {
+      tier: 4, w: 2, name: 'Hostage exchange', icon: 'repeat', desc: 'The best piece on each side switches teams.', run(s, fx) {
+        const l = [0, 1].map(c => where(s, p => p && p.c === c && p.t !== 'k' && p.t !== 'p').sort((a, b) => TYPES[s.b[b].t].v - TYPES[s.b[a].t].v)[0]); if (l[0] === undefined || l[1] === undefined) return false;
+        for (const i of l) { const p = s.b[i]; p.c = 1 - p.c; p.m = true; fx.push({ t: 'turn', id: p.id, piece: p, sq: i }); }
+      }
+    },
+    coronation: {
+      tier: 4, w: 2, name: 'Coronation day', icon: 'crown', desc: 'Two random pawns on each side become queens.', run(s, fx) {
+        for (const c of [0, 1]) { const l = shuffle(s, where(s, p => p && p.t === 'p' && p.c === c)).slice(0, 2); if (l.length < 2) return false; for (const i of l) morph(s, i, 'q', fx); }
+      }
+    },
+    revolution: {
+      tier: 5, w: 3, name: 'Revolution', icon: 'swords', desc: 'Pawns become officers. Officers become pawns.', run(s, fx) {
+        const l = where(s, p => p && p.t !== 'k'); if (l.length < 8) return false; for (const i of l) morph(s, i, s.b[i].t === 'p' ? pick(s, ['n', 'b', 'r', 'n', 'b', 'd', 'x', 'g']) : 'p', fx); s.ep = null; crownPawns(s, fx);
+      }
+    },
     crisis: {
       tier: 5, w: 3, name: 'Identity crisis', icon: 'refresh-cw', desc: 'Every officer turns into a random piece.', run(s, fx) {
         const l = where(s, p => p && p.t !== 'k' && p.t !== 'p'); if (l.length < 4) return false;
@@ -765,7 +871,8 @@ function createEngine() {
 
   function chaos(s, fx, forced) {
     const L = LEVELS[s.level];
-    const n = forced ? 1 : s.level >= 5 ? 2 + ri(s, 2) : s.level === 4 ? 1 + (rnd(s) < 0.4 ? 1 : 0) : 1;
+    const n = forced ? 1 : s.level >= 5 ? 3 : s.level === 4 ? 1 + (rnd(s) < 0.5 ? 1 : 0) : s.level === 3 ? 1 + (rnd(s) < 0.25 ? 1 : 0) : 1;
+    let nth = 0;
     const done = {};
     for (let k = 0; k < n; k++) for (let tries = 0; tries < 14; tries++) {
       let id = forced;
@@ -783,14 +890,14 @@ function createEngine() {
       });
       if (!got) { if (forced) return false; continue; }
       done[id] = 1; s.lastEvent = id;
-      fx.push({ t: 'chaos', id, side: info.side, text: info.text || EVENTS[id].desc, list: got });
+      fx.push({ t: 'chaos', id, nth: nth++, side: info.side, text: info.text || EVENTS[id].desc, list: got });
       break;
     }
     refresh(s); return true;
   }
 
   function hash(s) {
-    const str = keyOf(s) + s.rng + JSON.stringify([s.b, s.rules, s.blocks, s.portal, s.meteors, s.extra, s.promos, s.nextIn]);
+    const str = keyOf(s) + s.rng + JSON.stringify([s.b, s.rules, s.blocks, s.portal, s.meteors, s.crates, s.extra, s.promos, s.nextIn]);
     let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0;
   }
 
@@ -809,6 +916,7 @@ function createEngine() {
       if (p.ab) x += 70; if (p.tr) x += 40; if (p.sh) x += 45; if (p.fz) x -= base * 0.12;
       if (p.bomb) x -= base * 0.55;
       if (s.meteors.length) for (const q of s.meteors) if (q.sq === i) x -= base * (q.left <= 2 ? 0.6 : 0.25);
+      if (s.crates.length && s.crates.indexOf(i) >= 0) x += 60;
       if (p.c) { v -= x; if (p.t !== 'p') m1 += base; } else { v += x; if (p.t !== 'p') m0 += base; }
     }
     const king = (i, foe, c) => {

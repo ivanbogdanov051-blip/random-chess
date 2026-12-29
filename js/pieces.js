@@ -4,33 +4,34 @@ const Pieces = (() => {
   const T = THREE;
 
   /* ---------- looks ---------- */
-  // pattern: 0 cracked porcelain, 1 copper-veined obsidian, 2 candy swirl, 3 marbled jade, 4 oil slick
+  // Every side is one colour family: `b2` is only a shade off `base`, and the trim stays in the same family,
+  // so a glance is enough to tell the teams apart. pattern: 0 soft marble, 1 soft swirl.
   const SETS = {
     kiln: {
-      name: 'Kiln', note: 'Porcelain and gold against obsidian and copper',
+      name: 'Marble', note: 'Ivory against charcoal',
       side: [
-        { base: '#f6efe2', b2: '#e4d8c4', vein: '#d8942a', pattern: 0, rough: .2, metal: 0, accent: '#eab04a', aMetal: .85, aRough: .25, shard: ['#f6efe2', '#e0a33a'] },
-        { base: '#1b1f27', b2: '#353a47', vein: '#b56a3c', pattern: 1, rough: .2, metal: .1, accent: '#b8794c', aMetal: .75, aRough: .34, shard: ['#20242d', '#b8794c'] },
+        { base: '#f5ede0', b2: '#e2d2ba', pattern: 0, rough: .24, accent: '#cfae78', aMetal: .55, trail: '#ffe3b0' },
+        { base: '#24272e', b2: '#383d48', pattern: 0, rough: .26, accent: '#7d6350', aMetal: .55, trail: '#d89a68' },
       ],
-      light: '#c9a877', light2: '#dcc299', dark: '#1f5f5f', dark2: '#357f7b', frame: '#173b41', core: '#ff7a3d',
+      light: '#ecd2a4', light2: '#dcc299', dark: '#439a92', dark2: '#418b84', frame: '#22525a', core: '#ff7a3d',
       sky: ['#0d2a30', '#1f5a5e', '#e98d55'], key: '#ffe9cf', rim: '#5fd6d0',
     },
     sugar: {
-      name: 'Sugar', note: 'Swirled candy against mint liquorice',
+      name: 'Candy', note: 'Strawberry cream against plum',
       side: [
-        { base: '#fff3ee', b2: '#ff7f9f', vein: '#ffffff', pattern: 2, rough: .12, metal: 0, accent: '#ffc83d', aMetal: .1, aRough: .2, shard: ['#fff3ee', '#ff7f9f'] },
-        { base: '#241a26', b2: '#1fae96', vein: '#1fae96', pattern: 2, rough: .12, metal: 0, accent: '#54b8a0', aMetal: .1, aRough: .25, shard: ['#241a26', '#1fae96'] },
+        { base: '#fff4ee', b2: '#ffd3da', pattern: 1, rough: .18, accent: '#f0a3b4', aMetal: 0, trail: '#ffd0da' },
+        { base: '#47203a', b2: '#642f51', pattern: 1, rough: .18, accent: '#97547b', aMetal: 0, trail: '#d88fbd' },
       ],
-      light: '#dd9a80', light2: '#f0b79d', dark: '#c4504f', dark2: '#d96f69', frame: '#7c2f45', core: '#ffd34d',
+      light: '#f4bb9f', light2: '#eab59d', dark: '#d9716a', dark2: '#d4706a', frame: '#7c2f45', core: '#ffd34d',
       sky: ['#a63f56', '#f0907c', '#ffe3a8'], key: '#fff3e0', rim: '#ffb3c4',
     },
     abyss: {
-      name: 'Abyss', note: 'Sea jade against oil-slick chrome',
+      name: 'Sea', note: 'Pale jade against deep navy',
       side: [
-        { base: '#d9f2df', b2: '#6fc7a4', vein: '#f7e7a6', pattern: 3, rough: .18, metal: 0, accent: '#f3dc8c', aMetal: .85, aRough: .25, shard: ['#bfe8d0', '#f3dc8c'] },
-        { base: '#141a2e', b2: '#26345e', vein: '#8fa6b8', pattern: 4, rough: .16, metal: .75, accent: '#a9bac8', aMetal: .8, aRough: .3, shard: ['#1c2440', '#a9bac8'] },
+        { base: '#e4f3ea', b2: '#c0dfd0', pattern: 0, rough: .22, accent: '#8fbfa9', aMetal: .35, trail: '#c9ffe4' },
+        { base: '#17213d', b2: '#2a3860', pattern: 0, rough: .24, accent: '#586e98', aMetal: .5, trail: '#8fb4f0' },
       ],
-      light: '#8fa6ab', light2: '#b3c6c8', dark: '#2a4a72', dark2: '#416a96', frame: '#14263c', core: '#49d3e8',
+      light: '#bccdd0', light2: '#b7c8ca', dark: '#5f8fba', dark2: '#608cb3', frame: '#14263c', core: '#49d3e8',
       sky: ['#0b1a2c', '#1b4668', '#8fd6c4'], key: '#eaf6ff', rim: '#7fe3ff',
     },
   };
@@ -66,58 +67,32 @@ const Pieces = (() => {
   vec2 vor(vec3 p){vec2 v=texture(uN,p/8.).ba;return vec2(v.x,v.x+v.y);}`;
 
   const PATTERN = [
-    `vec3 q=vOP*3.1+uSeed; q+=.5*vec3(vn(q*1.7),vn(q*1.7+9.),vn(q*1.7+21.)); vec2 v=vor(q); float e=v.y-v.x;
-     float mask=smoothstep(.40,.52,fbm(vOP*2.2+uSeed*1.3)); float ln=(1.-smoothstep(.045,.085,e))*mask;
-     pC=mix(mix(uBase,uB2,fbm(vOP*5.+uSeed)*.45),uVein,ln); pE=uVein*ln*.12; pM=ln*.6; pR=mix(uRough,.25,ln);`,
-    `vec3 q=vOP*2.6+uSeed; float n=fbm(q+.6*vn(q*1.4)); float r=1.-abs(2.*n-1.); float ln=smoothstep(.93,.995,r);
-     pC=mix(mix(uBase,uB2,fbm(q*2.2)*.8),uVein,ln); pM=mix(pM,.55,ln); pR=mix(uRough,.34,ln);`,
-    `float a=atan(vOP.z,vOP.x); float s=sin(a*3.+vOP.y*13.+uSeed+vn(vOP*4.+uSeed)*.7); float w=fwidth(s)+.04; float ln=smoothstep(-w,w,s-.12);
-     pC=mix(uBase,uB2,ln); pC*=.94+.06*vn(vOP*30.);`,
-    `vec3 q=vOP*2.4+uSeed; float n=fbm(q+1.6*fbm(q*1.3)); pC=mix(uBase,uB2,smoothstep(.3,.72,n)); float r=1.-abs(2.*fbm(q*1.6+4.)-1.);
-     float ln=smoothstep(.95,.99,r); pC=mix(pC,uVein,ln); pM=ln; pR=mix(uRough,.3,ln);`,
-    `vec3 q=vOP*1.9+uSeed; float n=fbm(q+1.3*fbm(q*1.5+uTime*.03)); vec3 ir=.5+.5*cos(6.2831*(n*1.9+vOP.y*.4+vec3(.0,.33,.62)));
-     pC=mix(uBase,ir*vec3(.55,.75,1.),.55*smoothstep(.25,.75,n)); float ln=smoothstep(.94,.99,1.-abs(2.*n-1.)); pC=mix(pC,uVein,ln*.6);`,
+    'pC=mix(uBase,uB2,smoothstep(.36,.64,fbm(vOP*1.7+uSeed)));',
+    'float a=atan(vOP.z,vOP.x); pC=mix(uBase,uB2,smoothstep(-.35,.35,sin(a*2.+vOP.y*8.+uSeed)));',
   ];
 
-  const api = { gloss: true };
+  const api = {};
   const C = h => new T.Color(h);
 
-  function patch(mat, uniforms, body, key) {
+  /* Swaps the stock colour step of a built-in material for our own. `fancy` adds the dissolve and flash used by pieces. */
+  function patch(mat, uniforms, body, key, fancy) {
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, uniforms, shared);
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vOP; uniform float uBig;')
-        .replace('#include <begin_vertex>', 'vec3 transformed = position; vOP = position; transformed.xz *= 1. + uBig * smoothstep(.35, 1., position.y);');
+        .replace('#include <begin_vertex>', 'vec3 transformed = position; vOP = position;\n#ifdef USE_INSTANCING\nvOP.xz += instanceMatrix[3].xz;\n#endif\n' + (fancy ? 'transformed.xz *= 1. + uBig * smoothstep(.35, 1., position.y);' : ''));
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vOP; uniform float uTime,uSeed,uDis,uFlash,uRough; uniform vec3 uBase,uB2,uVein,uFlashC;' + NOISE)
-        .replace('#include <color_fragment>', `#include <color_fragment>
-          vec3 pC=uBase,pE=vec3(0.); float pM=metalness,pR=uRough;
-          { ${body} }
-          float dn=0.; if(uDis>.001){ dn=vn(vOP*9.+uSeed)*.7+vn(vOP*21.)*.3; if(dn<uDis*1.08-.04) discard; pE+=uFlashC*1.1*(1.-smoothstep(0.,.09,dn-uDis*1.08+.04)); }
-          diffuseColor.rgb=pC;`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pR;')
-        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pM;')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = pE + uFlashC*uFlash*.4;');
+        .replace('#include <common>', '#include <common>\nvarying vec3 vOP; uniform float uSeed,uDis,uFlash; uniform vec3 uBase,uB2,uFlashC;' + NOISE)
+        .replace('#include <color_fragment>', 'vec3 pC=uBase,pE=vec3(0.); { ' + body + ' }\n' + (fancy ? 'if(uDis>.001){ float dn=vn(vOP*9.+uSeed)*.7+vn(vOP*21.)*.3; if(dn<uDis*1.08-.04) discard; pE+=uFlashC*1.1*(1.-smoothstep(0.,.09,dn-uDis*1.08+.04)); }\n' : '') + 'diffuseColor.rgb=pC;')
+        .replace('#include <emissivemap_fragment>', fancy ? 'totalEmissiveRadiance = pE + uFlashC*uFlash*.4;' : '');
     };
     mat.customProgramCacheKey = () => key;
     mat.userData.u = uniforms;
     return mat;
   }
-
-  function bodyMaterial(side, seed) {
-    const m = new T.MeshPhysicalMaterial({ roughness: side.rough, metalness: side.metal, clearcoat: api.gloss ? 1 : 0, clearcoatRoughness: .12, envMapIntensity: 1.1 });
-    return patch(m, {
-      uSeed: { value: seed }, uDis: { value: 0 }, uFlash: { value: 0 }, uFlashC: { value: C(side.accent) }, uRough: { value: side.rough },
-      uBase: { value: C(side.base) }, uB2: { value: C(side.b2) }, uVein: { value: C(side.vein) },
-    }, PATTERN[side.pattern], 'body' + side.pattern + api.gloss);
-  }
-  function accentMaterial(side, seed) {
-    const m = new T.MeshStandardMaterial({ roughness: side.aRough, metalness: side.aMetal, envMapIntensity: 1.3 });
-    return patch(m, {
-      uSeed: { value: seed }, uDis: { value: 0 }, uFlash: { value: 0 }, uFlashC: { value: C(side.accent) }, uRough: { value: side.aRough },
-      uBase: { value: C(side.accent) }, uB2: { value: C(side.accent) }, uVein: { value: C(side.accent) },
-    }, '', 'accent');
-  }
+  const uni = (a, b, seed, f) => ({ uSeed: { value: seed }, uDis: { value: 0 }, uFlash: { value: 0 }, uFlashC: { value: C(f) }, uBase: { value: C(a) }, uB2: { value: C(b) } });
+  const bodyMaterial = (side, seed) => patch(new T.MeshStandardMaterial({ roughness: side.rough, metalness: 0 }), uni(side.base, side.b2, seed, side.trail), PATTERN[side.pattern], 'body' + side.pattern, true);
+  const accentMaterial = (side, seed) => patch(new T.MeshStandardMaterial({ roughness: .32, metalness: side.aMetal }), uni(side.accent, side.accent, seed, side.trail), '', 'accent', true);
 
   /* ---------- geometry ---------- */
   function clean(g) { g = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(g.attributes)) if (n !== "position" && n !== "normal") g.deleteAttribute(n); return g; }
@@ -260,11 +235,11 @@ const Pieces = (() => {
     let spin = null, wings = null;
     if (g.spin) { spin = add(g.spin, mats[1]); spin.position.y = g.spinY - mid; spin.receiveShadow = false; }
     if (g.wing) {
-      wings = [1, -1].map(s => { const piv = new T.Group(); piv.position.set(-.08, .62 - mid, s * .08); const m = new T.Mesh(g.wing, mats[1]); m.castShadow = true; m.rotation.y = -Math.PI / 2 * s; mats[1].side = T.DoubleSide; piv.add(m); rig.add(piv); piv.userData.s = s; return piv; });
+      wings = [1, -1].map(s => { const piv = new T.Group(); piv.position.set(-.08, .62 - mid, s * .08); const m = new T.Mesh(g.wing, mats[1]); m.castShadow = true; m.rotation.y = -Math.PI / 2 * s; piv.add(m); rig.add(piv); piv.userData.s = s; return piv; });
     }
     rig.position.y = mid; root.add(rig);
     return { root, rig, mid, h: g.h, mats, spin, wings, float: g.float, spinY: g.spinY };
   }
 
-  return Object.assign(api, { SETS, bake, build, geo, shared, NOISE, C, patch });
+  return Object.assign(api, { SETS, bake, build, geo, shared, NOISE, C, patch, uni });
 })();

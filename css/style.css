@@ -143,6 +143,8 @@ body[data-screen=game] #hud { opacity: 1; visibility: visible; }
 #reel p { margin-top: 7px; font-size: 16px; }
 #reel .meta { color: var(--gold); font-weight: 600; font-size: 14px; }
 #reel .txt { position: relative; }
+#reel small { display: block; margin-top: 8px; color: var(--mute); font-size: 13px; }
+#reel.dock small { display: none; }
 #reel.spin .txt > * { visibility: hidden; }
 #reel.spin .txt::before { content: 'Rolling…'; position: absolute; top: 50%; translate: 0 -50%; font: 800 29px var(--disp); letter-spacing: -.035em; color: var(--mute); }
 #reel.landed .win { animation: land .4s cubic-bezier(.2, 1.8, .4, 1); }
@@ -230,3 +232,4 @@ dialog > p { color: var(--mute); margin-top: 6px; font-size: 16px; }
   .opt { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }
+@media (max-width: 430px) { #mode svg { display: none; } }

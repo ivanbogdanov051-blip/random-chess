@@ -108,6 +108,12 @@
     hover: h => { const q = spot(h), can = mine() && (isTarget(q) || (q >= 0 && G.st.b[q] && G.st.b[q].c === G.st.turn)); $('stage').style.cursor = can ? 'pointer' : ''; if (!mine() || G.peek >= 0) return; const n = can ? q : -1; if (n === G.hover) return; G.hover = n; if (G.sel >= 0) show(); else View.mark(n >= 0 ? { sel: -1, hover: n } : null); },
   };
 
+  /* ---------- full screen ---------- */
+  const root = document.documentElement, canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen), isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  function full() { try { const p = isFull() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (root.requestFullscreen || root.webkitRequestFullscreen).call(root); if (p && p.catch) p.catch(() => UI.toast('Full screen was blocked by the browser')); } catch (e) { UI.toast('Full screen is not available here'); } }
+  function fullLabel() { const b = $('menu-full'); b.hidden = !canFull; UI.put(b, UI.icon(isFull() ? 'minimize' : 'maximize', 17), isFull() ? 'Exit full screen' : 'Full screen'); if (G.on) tools(); }
+  for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, fullLabel);
+
   /* ---------- drawing the panel ---------- */
   function paint(moving) {
     if (!G.on) return; const st = G.st, bottom = G.mode === 'local' ? 0 : G.me, value = c => st.b.reduce((a, p) => a + (p && p.c === c ? Rules.TYPES[p.t].v : 0), 0), lead = Math.round((value(0) - value(1)) / 100), check = !st.result && !moving && Rules.inCheck(st, st.turn);
@@ -122,31 +128,35 @@
   function tools() {
     const b = (ic, label, fn, off) => el('button', { type: 'button', 'aria-label': label, disabled: !!off, on: () => { Snd.play('ui'); fn(); } }, UI.icon(ic));
     const over = G.st && G.st.result;
-    UI.put($('tools'), b('house', 'Main menu', () => G.mode === 'net' && !over ? UI.confirm('Leave this game?', 'Your opponent will be left waiting.', 'Leave', leave) : leave()), G.mode !== 'net' && b('undo-2', 'Take back', undo, !G.hist.length), b('video', 'View from above', () => View.topCam()), b(Snd.muted ? 'volume-x' : 'volume-2', Snd.muted ? 'Sound on' : 'Sound off', () => { Snd.muted = !Snd.muted; tools(); }), b('settings-2', 'Settings', () => UI.settings(cfg, change)), b('circle-help', 'How it works', () => UI.help()), b('flag', 'Resign', resign, over));
+    UI.put($('tools'), b('house', 'Main menu', () => G.mode === 'net' && !over ? UI.confirm('Leave this game?', 'Your opponent will be left waiting.', 'Leave', leave) : leave()), G.mode !== 'net' && b('undo-2', 'Take back', undo, !G.hist.length), b('video', 'View from above', () => View.topCam()), canFull && b(isFull() ? 'minimize' : 'maximize', isFull() ? 'Exit full screen' : 'Full screen', full), b(Snd.muted ? 'volume-x' : 'volume-2', Snd.muted ? 'Sound on' : 'Sound off', () => { Snd.muted = !Snd.muted; tools(); }), b('settings-2', 'Settings', () => UI.settings(cfg, change)), b('circle-help', 'How it works', () => UI.help()), b('flag', 'Resign', resign, over));
   }
   function layout() { const m = innerWidth <= 860, menu = document.body.dataset.screen === 'menu'; View.pad = menu ? (m ? { l: 0, r: 0, t: 0, b: innerHeight * .45 } : { l: 440, r: 0, t: 0, b: 0 }) : m ? { l: 0, r: 0, t: 160, b: 125 } : { l: 0, r: 330, t: 20, b: 95 }; }
   addEventListener('resize', layout);
   function change(k, v) { cfg[k] = v; saveCfg(); if (k === 'speed') View.speed = TAU[v]; if (k === 'quality') View.setQuality(v); if (k === 'flip' && G.on) View.setSide(viewSide()); if (k === 'set') applySet(); }
   function applySet() { document.documentElement.dataset.set = cfg.set; View.useSet(cfg.set); if (G.on) paint(G.busy); }
-  addEventListener('keydown', e => { if (!G.on || $('dlg').open) return; if (e.key === 'Escape') { clearSel(); show(); } const n = +e.key; if (n >= 1 && n <= 2 && G.sel >= 0 && mine()) { const p = G.st.b[G.sel], a = p && p.ab && p.ab[n - 1]; if (a && !a.cd && G.moves.some(m => m.ab === a.k)) { G.act = G.act === a.k ? null : a.k; show(); } } });
+  addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && canFull && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && e.target.tagName !== 'INPUT') full(); if (!G.on || $('dlg').open) return; if (e.key === 'Escape') { clearSel(); show(); } const n = +e.key; if (n >= 1 && n <= 2 && G.sel >= 0 && mine()) { const p = G.st.b[G.sel], a = p && p.ab && p.ab[n - 1]; if (a && !a.cd && G.moves.some(m => m.ab === a.k)) { G.act = G.act === a.k ? null : a.k; show(); } } });
 
   /* ---------- online ---------- */
   const validState = s => { try { return s && Array.isArray(s.b) && s.b.length === 64 && s.b.every(p => p === null || (Rules.TYPES[p.t] && (p.c === 0 || p.c === 1))) && Rules.LEVELS[s.level] && Array.isArray(s.rules) && s.rules.every(r => Rules.EVENTS[r.id]) && Rules.kingSq(s, 0) >= 0 && Rules.kingSq(s, 1) >= 0; } catch (e) { return false; } };
+  const VERSION = 2, OLD = 'You and your friend have different versions. Both refresh the page.'; // raise when the rules change
   const netCb = {
     message(d) {
+      if ((d.t === 'hello' || d.t === 'start') && d.v !== VERSION) { if (d.t === 'hello') Net.send({ t: 'old' }); d = { t: 'old' }; }
+      if (d.t === 'old') { if (G.on) toMenu(); else { UI.shut(); Net.close(); } joinNote(OLD, true); UI.toast(OLD, 7000); return; }
       if (d.t === 'hello' && Net.hosting) { // first join, or the same friend coming back
-        if (G.on && G.mode === 'net') { Net.send({ t: 'start', st: G.st, you: 1 - G.me }); UI.toast('Opponent is back'); paint(G.busy); next(); return; }
-        const st = newState(cfg.level), me = pickSide(cfg.side); Net.send({ t: 'start', st, you: 1 - me }); begin({ mode: 'net', me, bot: 0, st }); UI.toast('Your friend is here. Good luck!'); return;
+        if (G.on && G.mode === 'net') { Net.send({ t: 'start', v: VERSION, st: G.st, you: 1 - G.me }); UI.toast('Opponent is back'); paint(G.busy); next(); return; }
+        const st = newState(cfg.level), me = pickSide(cfg.side); Net.send({ t: 'start', v: VERSION, st, you: 1 - me }); begin({ mode: 'net', me, bot: 0, st }); UI.toast('Your friend is here. Good luck!'); return;
       }
       if (d.t === 'start' && !Net.hosting) { if (!validState(d.st) || (d.you !== 0 && d.you !== 1)) return; const back = G.on; begin({ mode: 'net', me: d.you, bot: 0, st: d.st }); if (!back) UI.toast('Connected. You play ' + UI.SIDE[d.you].toLowerCase() + '.'); return; }
       if (d.t === 'full') { Net.close(); joinNote('That room already has two players.', true); return; }
       if (!G.on || G.mode !== 'net') return;
       if (d.t === 'act' && d.a && typeof d.a === 'object') { G.queue.push(d); drain(); }
-      else if (d.t === 'need' && Net.hosting) { Net.send({ t: 'start', st: G.st, you: 1 - G.me }); }
+      else if (d.t === 'need' && Net.hosting) { Net.send({ t: 'start', v: VERSION, st: G.st, you: 1 - G.me }); }
       else if (d.t === 'say') { Snd.play('hop'); UI.say($('p-top'), d.i | 0); }
       else if (d.t === 'resign' && !G.st.result) endBy(G.me, 'resign');
       else if (d.t === 'again') { G.want = G.want || 'them'; if (G.want === 'me') restart(); else UI.toast('Your opponent wants a rematch', 5000); }
     },
+    joined: () => Net.send({ t: 'hello', v: VERSION }),
     quiet: on => { if (on) UI.toast('Your opponent is not responding', 5000); }, lost: () => { if (G.on) { UI.toast('Connection lost. Trying to reconnect', 5000); clearSel(); show(); paint(G.busy); } },
     dead: () => { if (G.on) UI.over('Connection lost', { reason: '' }, [UI.btn('Main menu', leave, 'hot')]); }, error: t => { if (!G.on) { UI.shut(); Net.close(); joinNote(t, true); } },
   };
@@ -155,9 +165,9 @@
     if (G.st.turn === G.me) { desync(); return; } const ok = commit(d.a, true), h = Rules.hash(G.st); if (d.h !== h || !(await ok)) desync();
   }
   // The host's board is the truth. If the two ever disagree the guest simply reloads it.
-  function desync() { G.queue = []; if (Net.hosting) Net.send({ t: 'start', st: G.st, you: 1 - G.me }); else Net.send({ t: 'need' }); }
+  function desync() { G.queue = []; if (Net.hosting) Net.send({ t: 'start', v: VERSION, st: G.st, you: 1 - G.me }); else Net.send({ t: 'need' }); }
   function rematch() { if (!Net.live) { UI.toast('Your opponent has left'); return; } Net.send({ t: 'again' }); if (G.want === 'them') { G.want = 'me'; restart(); } else { G.want = 'me'; UI.toast('Waiting for your opponent to accept', 6000); } }
-  function restart() { UI.shut(); if (!Net.hosting) return; const st = newState(G.st.level), me = 1 - G.me; Net.send({ t: 'start', st, you: 1 - me }); begin({ mode: 'net', me, bot: 0, st }); }
+  function restart() { UI.shut(); if (!Net.hosting) return; const st = newState(G.st.level), me = 1 - G.me; Net.send({ t: 'start', v: VERSION, st, you: 1 - me }); begin({ mode: 'net', me, bot: 0, st }); }
   function joinNote(t, bad) { const n = $('join-note'); n.textContent = t; n.classList.toggle('bad', !!bad); }
   const JOIN = 'No code? Pick a chaos level and create a room.';
   function hostRoom() {
@@ -181,8 +191,8 @@
     });
     [...$('chaos').children].forEach((b, i) => { b.append(el('i', { style: `height:${24 + i * 13.5}%;--heat:${i * 20}%` })); });
     $('start').onclick = () => { if (cfg.mode === 'net') { hostRoom(); return; } const me = cfg.mode === 'local' ? 0 : pickSide(cfg.side); begin({ mode: cfg.mode, me, bot: cfg.bot, st: newState(cfg.level) }); };
-    $('resume').onclick = () => { const g = store.get('game', null); if (g && validState(g.st)) begin({ mode: g.mode === 'local' ? 'local' : 'bot', me: g.me ? 1 : 0, bot: Rules.BOTS[g.bot] ? g.bot : 1, st: g.st }); else { store.del('game'); resumeBtn(); } };
-    $('menu-help').onclick = () => UI.help(); $('join').onsubmit = e => { e.preventDefault(); joinRoom($('code').value); };
+    $('resume').onclick = () => { const g = store.get('game', null); if (g && validState(g.st)) { g.st.crates = g.st.crates || []; begin({ mode: g.mode === 'local' ? 'local' : 'bot', me: g.me ? 1 : 0, bot: Rules.BOTS[g.bot] ? g.bot : 1, st: g.st }); } else { store.del('game'); resumeBtn(); } };
+    $('menu-help').onclick = () => UI.help(); $('menu-full').onclick = full; fullLabel(); $('join').onsubmit = e => { e.preventDefault(); joinRoom($('code').value); };
   }
 
   try { View.init($('stage'), { set: cfg.set, quality: cfg.quality }); } catch (e) { console.error(e); document.body.replaceChildren(el('p', { style: 'padding:40px;font-size:18px' }, 'Random Chess needs WebGL to draw the board. Turn on hardware acceleration in your browser, or try another browser.')); return; }

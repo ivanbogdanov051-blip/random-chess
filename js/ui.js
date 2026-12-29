@@ -51,7 +51,7 @@ const UI = (() => {
         line(ic('zap'), 'Pieces can gain abilities', 'A yellow badge above a piece means its ability is ready, grey means recharging. Select the piece, press the ability button, then pick a target. Using it takes your turn.'),
         line(ic('sword'), 'Green badges are always on', 'They change how that piece moves, with nothing to press.'),
         line(ic('crown'), 'Kings are special', 'Abilities, bombs, meteors and random events never kill a king. Only a real checkmate does, or reaching the centre during King of the hill.'),
-        line(ic('video'), 'Look around', 'Drag the background to turn the board, scroll or pinch to zoom. Select an enemy piece to see where it can go.'),
+        line(ic('video'), 'Look around', 'Drag the background to turn the board, scroll or pinch to zoom, press F for full screen. Select an enemy piece to see where it can go.'),
       ],
       pieces: () => 'pnbrqkcazxgojd'.split('').map(t => line(el('img', { src: View.thumb(t, 0), alt: '' }), T[t].name, T[t].how)),
       powers: () => Object.values(Rules.ABILITIES).map(a => line(ic(a.icon), a.name, a.how + ' Recharges in ' + a.cd + ' turns.')).concat(Object.values(Rules.TRAITS).map(a => line(ic(a.icon), a.name, a.how))),
@@ -94,7 +94,8 @@ const UI = (() => {
     if (st.meteors.length) add('met', 'mountain', 'Meteors incoming', plural(st.meteors.length, 'marked square') + '.', st.meteors[0].left);
     const b = st.b.find(p => p && p.bomb); if (b) add('bomb', 'bomb', 'Ticking bomb', 'On the ' + SIDE[b.c].toLowerCase() + ' ' + Rules.TYPES[b.t].name.toLowerCase() + '. Destroys everything around it.', b.bomb);
     if (st.portal) add('portal', 'orbit', 'Portals', E.portals.desc, st.portal.left);
-    for (const r of st.rules.slice().reverse()) add(r.id, E[r.id].icon, E[r.id].name, E[r.id].desc, r.left, r.side);
+    for (const r of st.rules.slice().reverse()) add(r.id, E[r.id].icon, E[r.id].name, r.row === undefined ? E[r.id].desc : 'Row ' + (r.row + 1) + ' slides one square right every turn.', r.left, r.side);
+    if (st.crates && st.crates.length) add('crates', 'package-open', 'Loot crates', plural(st.crates.length, 'crate') + ' left. Land on one to gain an ability.');
     if (st.promos.length > 4) add('promos', 'user-plus', 'New promotions', st.promos.slice(4).map(t => Rules.TYPES[t].name).join(', ') + '.');
     const root = $('rules'); root.hidden = !list.length;
     root.replaceChildren(...list.map(r => { const low = r.left && r.left <= 4; return el('div', { className: 'rule' + (shown.has(r.key) ? '' : ' new'), title: r.text }, el('span', { className: 'ic' }, icon(r.ic, 18)), el('div', {}, el('b', {}, r.name), r.side >= 0 && el('span', { className: 'tag s' + r.side }, SIDE[r.side] + ' only'), el('p', {}, r.text)), r.left ? el('span', { className: 'left' + (low ? ' low' : ''), title: plural(turns(r.left), 'turn') + ' left' }, plural(turns(r.left), 'turn')) : el('span')); }));
@@ -128,14 +129,14 @@ const UI = (() => {
     const job = ++reelJob, root = $('reel'), E = Rules.EVENTS, ev = E[f.id], keys = Object.keys(E), H = innerWidth <= 860 ? 72 : 104, N = 17;
     const seq = Array.from({ length: N }, () => E[keys[Math.floor(Math.random() * keys.length)]].icon).concat(ev.icon), strip = el('div', { className: 'strip' }, seq.map(n => el('div', {}, icon(n, 56))));
     const r = st.rules.find(x => x.id === f.id), meta = [f.side < 0 ? 'Affects both sides' : SIDE[f.side] + ' only', r && 'Lasts ' + plural(turns(r.left), 'turn')].filter(Boolean).join(', ');
-    root.className = 'spin'; root.hidden = false; root.replaceChildren(el('div', { className: 'win' }, strip), el('div', { className: 'txt' }, el('div', { className: 'meta' }, meta), el('h3', {}, ev.name), el('p', {}, f.text)));
+    root.className = 'spin'; root.hidden = false; root.replaceChildren(el('div', { className: 'win' }, strip), el('div', { className: 'txt' }, el('div', { className: 'meta' }, meta), el('h3', {}, ev.name), el('p', {}, f.text), el('small', {}, 'Click to continue')));
     let skip; const skipped = new Promise(res => { skip = res; }); root.onclick = () => skip();
-    let go = true; const spin = strip.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-N * H}px)` }], { duration: 1150, easing: 'cubic-bezier(.15,.7,.2,1)', fill: 'forwards' });
+    let go = true; const spin = strip.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-N * H}px)` }], { duration: f.nth ? 650 : 1150, easing: 'cubic-bezier(.15,.7,.2,1)', fill: 'forwards' });
     (async () => { for (let i = 0; i < 13 && go; i++) { Snd.play('tick'); await new Promise(q => setTimeout(q, 38 + i * i * 1.1)); } })();
-    await Promise.race([View.wait(1.2), skipped]); go = false; if (job !== reelJob) return; spin.finish(); root.className = 'landed'; Snd.play('reveal'); View.shake(.45); View.wave(.8);
-    let skip2; const s2 = new Promise(res => { skip2 = res; }); root.onclick = () => skip2(); await Promise.race([View.wait(1.55 + f.text.length * .012), s2]); if (job === reelJob) root.classList.add('dock');
+    await Promise.race([View.wait(f.nth ? .7 : 1.2), skipped]); go = false; if (job !== reelJob) return; spin.finish(); root.className = 'landed'; Snd.play('reveal'); View.shake(.45); View.wave(.8);
+    let skip2; const s2 = new Promise(res => { skip2 = res; }); root.onclick = () => skip2(); await Promise.race([new Promise(q => setTimeout(q, 2900 + f.text.length * 30)), s2]); if (job === reelJob) root.classList.add('dock');
   }
-  async function reelEnd() { const job = reelJob; await View.wait(.7); if (job === reelJob) $('reel').hidden = true; }
+  async function reelEnd() { const job = reelJob; await View.wait(1); if (job === reelJob) $('reel').hidden = true; }
   function reelKill() { reelJob++; $('reel').hidden = true; }
 
   return { $, el, put, icon, seg, open, shut, btn, confirm, promo, help, settings, over, plate, say, rules, card, toast, reel, reelEnd, reelKill, plural, SIDE, resetRules() { shown = new Set(); } };

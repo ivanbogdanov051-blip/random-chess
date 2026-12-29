@@ -32,7 +32,7 @@ const Net = (() => {
   function dial() {
     if (!peer || peer.destroyed || !peer.open) return;
     const c = peer.connect(PREFIX + code, { reliable: true }); if (!c) return;
-    c.on('open', () => { if (conn || closed) { c.close(); return; } wire(c); send({ t: 'hello' }); });
+    c.on('open', () => { if (conn || closed) { c.close(); return; } wire(c); cb.joined && cb.joined(); });
   }
   const WHY = {
     'peer-unavailable': 'No room with that code. Check it and try again.',

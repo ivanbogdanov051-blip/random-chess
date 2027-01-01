@@ -7,7 +7,7 @@
 A randomizer throws events at the board while you play: new pieces, portals, bombs, tilting tables, knights with lasers. Pick how bad it gets, from Classic (plain chess) to Meltdown.
 
 - Play the computer (four difficulties), a friend online, or someone on the same screen
-- 9 game modes, 107 chaos events, 19 extra pieces plus the Reality King, 10 abilities, 3 piece sets
+- 9 game modes, 109 chaos events, 34 extra pieces plus the Reality King, 18 abilities, 3 piece sets
 - For online play, press **Friend online**, create a room, and send the link or code
 
 ## Game modes

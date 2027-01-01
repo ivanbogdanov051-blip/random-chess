@@ -45,7 +45,27 @@ function createEngine() {
     w: { name: 'Wizard', v: 360, how: 'Steps 1 diagonally or jumps 3 squares and 1 across.' },
     y: { name: 'Reality King', v: 0, how: 'Moves like a king, a knight and a rook. Picks the chaos every 3 moves.' },
   });
-  const EXOTIC = ['c', 'a', 'z', 'x', 'g', 'o', 'j', 'd', 'e', 'f', 'h', 'i', 'l', 'm', 's', 't', 'u', 'v', 'w'];
+  // Third wave. The alphabet ran out, so these have whole words as ids. `born` is an ability the piece always comes with.
+  Object.assign(TYPES, {
+    ninja: { name: 'Ninja', v: 370, born: 'strike', how: 'Steps 1 straight or jumps 2 diagonally.' },
+    angel: { name: 'Angel', v: 430, born: 'revive', how: 'Glides up to 4 squares diagonally, or steps 1 straight.' },
+    goblin: { name: 'Goblin', v: 300, born: 'mine', how: 'Steps 1 any way, or jumps 2 straight.' },
+    mason: { name: 'Mason', v: 380, born: 'build', how: 'Moves up to 3 squares straight.' },
+    hound: { name: 'Hellhound', v: 450, born: 'flame', how: 'Three heads. Leaps like a knight or steps 1 straight.' },
+    general: { name: 'General', v: 470, born: 'rally', how: 'Steps 1 any way or leaps like a knight.' },
+    pirate: { name: 'Pirate', v: 500, born: 'hook', how: 'Moves up to 3 squares in any direction.' },
+    witch: { name: 'Witch', v: 460, born: 'hex', how: 'Flies exactly 1 or 3 squares in any direction, over anything.' },
+    vampire: { name: 'Vampire', v: 480, how: 'Leaps like a knight or moves up to 2 diagonally. Every capture gives it a shield.' },
+    rhino: { name: 'Rhino', v: 380, how: 'Charges straight and cannot stop until something is in the way. Can also step 1 diagonally, without capturing.' },
+    spider: { name: 'Spider', v: 540, how: 'Jumps to any square exactly 2 away. Webs the strongest enemy next to where it lands for 1 turn.' },
+    mimic: { name: 'Mimic', v: 360, how: 'Leaps like a knight. Turns into whatever it captures, except pawns and kings.' },
+    slime: { name: 'Slime', v: 320, how: 'Oozes 1 square any way. When captured, it splits into two pawns.' },
+    hedgehog: { name: 'Hedgehog', v: 280, how: 'Rolls 1 square any way or 2 straight. Whatever captures it by moving onto it dies too, except a king.' },
+    gargoyle: { name: 'Gargoyle', v: 430, how: 'Moves up to 4 diagonally or 1 straight. Moves can only capture it from the square right next to it.' },
+  });
+  const EXOTIC = ['c', 'a', 'z', 'x', 'g', 'o', 'j', 'd', 'e', 'f', 'h', 'i', 'l', 'm', 's', 't', 'u', 'v', 'w', 'ninja', 'angel', 'goblin', 'mason', 'hound', 'general', 'pirate', 'witch', 'vampire', 'rhino', 'spider', 'mimic', 'slime', 'hedgehog', 'gargoyle'];
+  const GIFTED = EXOTIC.filter(t => TYPES[t].born);
+  const LEAPERS = ['n', 'c', 'a', 'z', 'u', 'y', 'hound', 'general', 'vampire', 'mimic'], BUSY = ['e', 'm', 't', 'v', 'l', 'spider'];
   const royal = p => p.t === 'k' || p.t === 'y';        // cannot be hurt by anything but a move
   const crown = p => p.c < 2 && royal(p);                // the king whose loss ends the game
   // Side 2 is the Reality King of the three-player mode: one piece, its own turn, and no army.
@@ -75,7 +95,15 @@ function createEngine() {
     recruit: { name: 'Recruit', cd: 5, icon: 'user-plus', how: 'Drop a new pawn on an adjacent square.' },
     charge: { name: 'Charge', cd: 3, icon: 'fast-forward', how: 'Sprint forward and smash the first enemy in the way.' },
     grenade: { name: 'Grenade', cd: 5, icon: 'bomb', how: 'Blow up an enemy within 3, plus the 4 squares touching it.' },
-    convert: { name: 'Convert', cd: 6, icon: 'heart-handshake', how: 'Turn an adjacent pawn, knight, bishop or golem to your side.' },
+    convert: { name: 'Convert', cd: 6, icon: 'heart-handshake', how: 'Turn an adjacent light piece to your side.' },
+    strike: { name: 'Shadow strike', cd: 5, icon: 'swords', how: 'Vanish, then capture an enemy within 2 squares.' },
+    revive: { name: 'Revive', cd: 7, icon: 'heart-pulse', how: 'Bring back your last fallen piece, not a pawn, next to this one.' },
+    mine: { name: 'Lay mine', cd: 3, icon: 'circle-dot', how: 'Hide a mine on an adjacent square. It blows up whoever steps on it, you included.' },
+    build: { name: 'Build', cd: 3, icon: 'brick-wall', how: 'Put a stone block on an adjacent square. It crumbles after a few turns.' },
+    flame: { name: 'Fire breath', cd: 5, icon: 'flame', how: 'Burn every enemy within 2 squares in a straight line.' },
+    rally: { name: 'Rally', cd: 3, icon: 'megaphone', how: 'Every friendly pawn next to this piece steps forward.' },
+    hook: { name: 'Hook', cd: 3, icon: 'anchor', how: 'Drag the first enemy in any line right up to this piece.' },
+    hex: { name: 'Hex', cd: 7, icon: 'wand-sparkles', how: 'Turn an enemy within 2 squares into a frog. Not pawns.' },
   };
   const TRAITS = {
     bayonet: { name: 'Bayonet', icon: 'sword', how: 'Always on: also captures straight ahead.' },
@@ -120,6 +148,10 @@ function createEngine() {
   function dress(s, p) {
     if (p.t === 'o') p.sh = 1;
     if (p.t === 'j') p.mi = pick(s, ['n', 'b', 'r', 'q']); else delete p.mi;
+    // Built-in powers come and go with the shape; powers won along the way stay.
+    const own = TYPES[p.t].born;
+    if (p.ab) { p.ab = p.ab.filter(a => !a.own && a.k !== own); if (!p.ab.length) delete p.ab; }
+    if (own) p.ab = (p.ab || []).concat({ k: own, cd: 1, own: 1 });
   }
 
   function newGame(level, seed, mode) {
@@ -131,14 +163,14 @@ function createEngine() {
       extra: [0, 0], promos: ['q', 'r', 'b', 'n'], lost: [[], [], []], half: 0, keys: {}, result: null, last: null,
     };
     let back = 'rnbqkbnr'; if (mode === 'rule') back = 'rnbqybnr';
-    if (mode === 'mystery') back = Array.from({ length: 8 }, (_, f) => f === 4 ? 'k' : pick(s, ['n', 'b', 'r', 'q'].concat(EXOTIC.filter(t => t !== 'z')))).join('');
+    if (mode === 'mystery') back = Array.from({ length: 8 }, (_, f) => f === 4 ? 'k' : pick(s, ['n', 'b', 'r', 'q'].concat(EXOTIC.filter(t => t !== 'z'))));
     for (let f = 0; f < 8; f++) {
       s.b[f] = { id: s.nextId++, t: back[f], c: 0, m: false };
       s.b[8 + f] = { id: s.nextId++, t: 'p', c: 0, m: false };
       s.b[48 + f] = { id: s.nextId++, t: 'p', c: 1, m: false };
       s.b[56 + f] = { id: s.nextId++, t: back[f], c: 1, m: false };
     }
-    if (mode === 'mystery') for (let f = 0; f < 8; f++) { dress(s, s.b[f]); s.b[56 + f].sh = s.b[f].sh; if (s.b[f].mi) s.b[56 + f].mi = s.b[f].mi; }
+    if (mode === 'mystery') for (let f = 0; f < 8; f++) { dress(s, s.b[f]); s.b[56 + f].sh = s.b[f].sh; if (s.b[f].mi) s.b[56 + f].mi = s.b[f].mi; if (s.b[f].ab) s.b[56 + f].ab = s.b[f].ab.map(a => Object.assign({}, a)); }
     if (mode === 'extreme') { s.rk = 1; s.b[24 + ri(s, 16)] = { id: s.nextId++, t: 'y', c: 2, m: true, sh: 1 }; }
     if (mode === 'hill') s.rules.push({ id: 'hill', side: -1, left: -1 });
     s.nextIn = every(s); refresh(s);
@@ -181,7 +213,7 @@ function createEngine() {
     let land = to;
     if (PO) { if (to === PO.a && !B[PO.b]) land = PO.b; else if (to === PO.b && !B[PO.a]) land = PO.a; }
     const m = { k: 'm', from, to, land, cap }, p = B[from];
-    if (crosses(from, to) || (p.c === 2 && cap >= 0 && royal(B[cap])) || (F.noretreat && !royal(p) && rel(to, p.c) < rel(from, p.c))) { m.no = true; return m; }
+    if (crosses(from, to) || (cap >= 0 && B[cap].t === 'gargoyle' && cheb(from, cap) > 1) || (p.c === 2 && cap >= 0 && royal(B[cap])) || (F.noretreat && !royal(p) && rel(to, p.c) < rel(from, p.c))) { m.no = true; return m; }
     OUT.push(m); return m;
   }
   function hop(from, p, df, dr, mode) { // mode 0 = both, 1 = quiet only, 2 = capture only
@@ -266,6 +298,19 @@ function createEngine() {
       }
     }
   }
+  function rhino(from, p) { // all the way or not at all
+    hops(from, p, DIAG, 1);
+    for (const d of ORTH) {
+      let f = from & 7, r = from >> 3, last = -1;
+      for (let n = 0; n < 7; n++) {
+        f += d[0]; r += d[1]; if (f < 0 || f > 7 || r < 0 || r > 7) break;
+        const to = r * 8 + f, v = B[to]; if ((BK && BK[to]) || crosses(from, to)) break;
+        if (v) { if (v.c !== p.c && canHit(v)) { push(from, to, to); last = -1; } break; }
+        last = to;
+      }
+      if (last >= 0 && !CAPS) push(from, last, -1);
+    }
+  }
   const DOUBLE = ALL8.map(d => [d[0] * 2, d[1] * 2]);
   function pawnPush(from, to, cap, p) {
     const m = push(from, to, cap); if (m.no) return m;
@@ -336,6 +381,19 @@ function createEngine() {
       case 'u': slide(from, p, KNIGHT, 7); break;
       case 'v': hops(from, p, ALL8, 0); for (const d of ORTH) hop(from, p, 2 * d[0], 2 * d[1], 1); break;
       case 'w': hops(from, p, DIAG, 0); hops(from, p, CAMEL, 0); break;
+      case 'ninja': hops(from, p, ORTH, 0); for (const d of DIAG) hop(from, p, 2 * d[0], 2 * d[1], 0); break;
+      case 'angel': case 'gargoyle': slide(from, p, DIAG, 4); hops(from, p, ORTH, 0); break;
+      case 'goblin': case 'hedgehog': hops(from, p, ALL8, 0); for (const d of ORTH) hop(from, p, 2 * d[0], 2 * d[1], 0); break;
+      case 'mason': slide(from, p, ORTH, 3); break;
+      case 'hound': hops(from, p, KNIGHT, 0); hops(from, p, ORTH, 0); break;
+      case 'general': hops(from, p, KNIGHT, 0); hops(from, p, ALL8, 0); break;
+      case 'pirate': slide(from, p, ALL8, 3); break;
+      case 'witch': hops(from, p, ALL8, 0); for (const d of ALL8) hop(from, p, 3 * d[0], 3 * d[1], 0); break;
+      case 'vampire': hops(from, p, KNIGHT, 0); slide(from, p, DIAG, 2); break;
+      case 'rhino': rhino(from, p); break;
+      case 'spider': hops(from, p, RING2, 0); break;
+      case 'mimic': hops(from, p, KNIGHT, 0); break;
+      case 'slime': hops(from, p, ALL8, 0); break;
       case 'y': if (F.glue && p.c < 2) break; hops(from, p, DIAG, 0); hops(from, p, KNIGHT, 0); slide(from, p, ORTH, 7); break;
       case 'k':
         if (F.glue) break;
@@ -352,7 +410,7 @@ function createEngine() {
         }
         break;
     }
-    if (((p.tr && p.tr.indexOf('spring') >= 0) || (F.knightmare && !royal(p))) && 'ncazuy'.indexOf(t) < 0) hops(from, p, KNIGHT, 0);
+    if (((p.tr && p.tr.indexOf('spring') >= 0) || (F.knightmare && !royal(p))) && LEAPERS.indexOf(t) < 0) hops(from, p, KNIGHT, 0);
   }
 
   function ray(from, d, max) { // first occupied square, or -1
@@ -390,7 +448,29 @@ function createEngine() {
       }
       else if (k === 'grenade') { for (let t = 0; t < 64; t++) if (cheb(from, t) <= 3 && cheb(from, t) > 1 && foe(t)) add(t); }
       else if (k === 'convert') { for (const t of NEAR[from]) if (foe(t) && TYPES[B[t].t].v <= 370) add(t); }
+      else if (k === 'strike') { for (let t = 0; t < 64; t++) if (t !== from && cheb(from, t) <= 2 && foe(t)) add(t); }
+      else if (k === 'revive') { if (fallen(S, p.c)) for (const t of NEAR[from]) if (open(S, t)) add(t); }
+      else if (k === 'mine') { if (S.items.filter(q => q.k === 'mine').length < 6) for (const t of NEAR[from]) if (open(S, t)) add(t); }
+      else if (k === 'build') { for (const t of NEAR[from]) if (open(S, t)) add(t); }
+      else if (k === 'flame') { for (const d of ORTH) { const t = burnt(B, BK, from, d, p.c); if (t.length) add(t[0]); } }
+      else if (k === 'rally') { if (ralliers(B, BK, from, p.c).length) add(from); }
+      else if (k === 'hook') { for (const d of ALL8) { const t = ray(from, d, 7); if (foe(t) && cheb(from, t) > 1) { const z = from + d[0] + 8 * d[1]; if (!crosses(from, z)) add(t); } } }
+      else if (k === 'hex') { for (let t = 0; t < 64; t++) if (cheb(from, t) <= 2 && foe(t) && B[t].t !== 'p' && B[t].t !== 'f') add(t); }
     }
+  }
+  // The last piece this side lost that is worth bringing back.
+  const fallen = (s, c) => { const l = s.lost[c]; for (let i = l.length - 1; i >= 0; i--) if (l[i] !== 'p' && l[i] !== 'k' && l[i] !== 'y') return l[i]; return null; };
+  function burnt(b, bk, from, d, c) { // enemies in the next two squares of one line
+    const o = [];
+    for (let n = 1; n <= 2; n++) { const f = (from & 7) + d[0] * n, r = (from >> 3) + d[1] * n, q = r * 8 + f; if (f < 0 || f > 7 || r < 0 || r > 7 || (bk && bk[q])) break; if (b[q] && b[q].c !== c && !royal(b[q])) o.push(q); }
+    return o;
+  }
+  function ralliers(b, bk, from, c) { // [from, to] for each neighbouring pawn with room ahead, front pawns first
+    const o = [], step = c ? -8 : 8, gone = {};
+    for (const q of NEAR[from].filter(i => b[i] && b[i].t === 'p' && b[i].c === c).sort((x, y) => rel(y, c) - rel(x, c))) {
+      const z = q + step; if (z < 0 || z > 63 || (b[z] && !gone[z]) || (bk && bk[z]) || (S.wall > 0 && (q < 32) !== (z < 32))) continue; gone[q] = 1; o.push([q, z]);
+    }
+    return o;
   }
   function shoves(b, bk, from) {
     const out = [], f = from & 7, r = from >> 3;
@@ -474,7 +554,7 @@ function createEngine() {
           if (victim.c === 2) s.rk = 0;
           if (victim.bomb) p.bomb = victim.bomb;
           if (p.pox) p.pox = 0;
-          if (st.f.vampire && !royal(p)) p.sh = 1;
+          if ((st.f.vampire || p.t === 'vampire') && !royal(p)) p.sh = 1;
           if (st.mode === 'shop') { s.coins = s.coins.slice(); s.coins[c] += bounty(victim); }
           if (fx) bury(s, victim);
         }
@@ -489,6 +569,7 @@ function createEngine() {
         let nt = null;
         if (mv.promo) nt = mv.promo;
         else if (victim && st.f.theft && !royal(p) && TYPES[victim.t].v > TYPES[p.t].v) nt = victim.t;
+        else if (victim && type0 === 'mimic' && victim.t !== 'p' && victim.t !== 'mimic' && !royal(victim)) nt = victim.t;
         else if (p.t === 'p' && rel(mv.land, c) === 7) nt = 'q'; // got there by jumping
         if (nt) { p.t = nt; if (fx) dress(s, p); else if (nt === 'j') p.mi = 'q'; if (fx) fx.push({ t: 'morph', id: p.id, sq: mv.land, piece: p }); }
         if (mv.dbl && mv.land === mv.to) s.ep = { sq: (mv.from + mv.to) >> 1, v: mv.to };
@@ -497,7 +578,8 @@ function createEngine() {
           if (!royal(p) && !shot) hit.push(mv.land);
           boom(s, mid, hit, fx);
         }
-        if ('emtvl'.indexOf(type0) >= 0) aftermath(s, type0, mv, victim, c, fx);
+        if (BUSY.indexOf(type0) >= 0) aftermath(s, type0, mv, victim, c, fx);
+        if (victim) revenge(s, victim, mv.cap, shot ? -1 : mv.land, fx);
         if (crown(p) && st.f.hill && !s.result && HILL.indexOf(mv.land) >= 0 && !inCheck(s, c)) s.result = { winner: c, reason: 'hill' };
       }
     }
@@ -510,7 +592,12 @@ function createEngine() {
   }
 
   const bounty = v => Math.max(1, Math.round(worth(v) / 100));
-  // What elephants, magnets, tanks, bombers and liches do once they arrive.
+  // Slimes and hedgehogs have the last word when they are captured. `at` is where the attacker ended up, -1 if it never came close.
+  function revenge(s, v, sq, at, fx) {
+    if (v.t === 'hedgehog' && at >= 0) kill(s, at, 'hit', fx);
+    else if (v.t === 'slime') for (const q of NEAR[sq].filter(i => open(s, i) && rel(i, v.c) > 0 && rel(i, v.c) < 7 && !(s.wall > 0 && (i < 32) !== (sq < 32))).slice(0, 2)) { const n = { id: s.nextId++, t: 'p', c: v.c, m: true }; s.b[q] = n; if (fx) fx.push({ t: 'spawn', piece: n, sq: q, how: 'rise' }); }
+  }
+  // What elephants, magnets, tanks, bombers, liches and spiders do once they arrive.
   function aftermath(s, t, mv, victim, c, fx) {
     const b = s.b, L = mv.land, f = L & 7, r = L >> 3, list = [];
     const go = (a, z) => { const q = Object.assign({}, b[a], { m: true }); b[a] = null; b[z] = q; list.push({ t: 'slide', id: q.id, from: a, to: z, how: 'push' }); };
@@ -527,12 +614,16 @@ function createEngine() {
     }
     else if (victim && t === 'v') boom(s, L, NEAR[L].filter(q => b[q]).concat(L), fx);
     else if (victim && t === 'l' && !b[mv.from] && rel(mv.from, c) > 0 && rel(mv.from, c) < 7) { const n = { id: s.nextId++, t: 'p', c, m: true }; b[mv.from] = n; if (fx) fx.push({ t: 'spawn', piece: n, sq: mv.from, how: 'rise' }); }
+    else if (t === 'spider') {
+      let q = -1; for (const i of NEAR[L]) if (b[i] && b[i].c !== c && !royal(b[i]) && !b[i].fz && (q < 0 || TYPES[b[i].t].v > TYPES[b[q].t].v)) q = i;
+      if (q >= 0) { b[q] = Object.assign({}, b[q], { fz: 2 }); if (fx) fx.push({ t: 'web', from: L, sq: q }, { t: 'stat', piece: b[q], sq: q }); }
+    }
     if (list.length) { if (fx) fx.push({ t: 'par', list }); crownPawns(s, fx); }
   }
 
   function useAbility(s, mv, p, fx) {
     const b = s.b, from = mv.from, to = mv.to, k = mv.ab;
-    p = Object.assign({}, p); p.ab = p.ab.map(a => a.k === k ? { k, cd: ABILITIES[k].cd } : a);
+    p = Object.assign({}, p); p.ab = p.ab.map(a => a.k === k ? Object.assign({}, a, { cd: ABILITIES[k].cd }) : a);
     b[from] = p;
     if (fx) fx.push({ t: 'ab', k, id: p.id, from, to });
     if (k === 'laser') kill(s, to, 'laser', fx);
@@ -549,14 +640,16 @@ function createEngine() {
       for (const m of shoves(b, s.bk, from)) { const q = Object.assign({}, b[m[0]], { m: true }); b[m[0]] = null; b[m[1]] = q; list.push({ t: 'slide', id: q.id, from: m[0], to: m[1], how: 'push' }); }
       if (fx) fx.push({ t: 'par', list });
     }
-    else if (k === 'charge') {
+    else if (k === 'charge' || k === 'strike') {
       const v = b[to];
       if (v && v.sh) { b[to] = Object.assign({}, v, { sh: 0 }); if (fx) fx.push({ t: 'bounce', id: p.id, from, to, vid: v.id }); }
       else {
         if (v && fx) bury(s, v);
         if (v && v.bomb) p.bomb = v.bomb;
         b[from] = null; b[to] = p; p.m = true; s.half = 0;
-        if (fx) fx.push({ t: 'mv', id: p.id, type: 'charge', from, to, land: to, cap: v ? { id: v.id, sq: to } : null });
+        if (fx) fx.push({ t: 'mv', id: p.id, type: k, from, to, land: to, cap: v ? { id: v.id, sq: to } : null });
+        if (v && s.mode === 'shop') { s.coins = s.coins.slice(); s.coins[p.c] += bounty(v); }
+        if (v) revenge(s, v, to, to, fx);
       }
     }
     else if (k === 'grenade') {
@@ -565,6 +658,21 @@ function createEngine() {
       boom(s, to, hit, fx);
     }
     else if (k === 'convert') { b[to] = Object.assign({}, b[to], { c: p.c, m: true }); if (fx) fx.push({ t: 'turn', id: b[to].id, piece: b[to], sq: to }); }
+    else if (k === 'revive') {
+      const t = fallen(s, p.c), n = make(s, t, p.c); b[to] = n;
+      s.lost = s.lost.map(l => l.slice()); s.lost[p.c].splice(s.lost[p.c].lastIndexOf(t), 1); if (fx) fx.push({ t: 'spawn', piece: n, sq: to, how: 'rise' });
+    }
+    else if (k === 'mine') s.items = s.items.concat({ k: 'mine', sq: to });
+    else if (k === 'build') { s.blocks = s.blocks.concat({ sq: to, kind: 1, left: 8 }); refresh(s); }
+    else if (k === 'flame') { const d = [Math.sign((to & 7) - (from & 7)), Math.sign((to >> 3) - (from >> 3))]; for (const q of burnt(b, s.bk, from, d, p.c)) kill(s, q, 'laser', fx); }
+    else if (k === 'rally') {
+      const list = []; S = s; for (const m of ralliers(b, s.bk, from, p.c)) { const q = Object.assign({}, b[m[0]], { m: true }); b[m[0]] = null; b[m[1]] = q; list.push({ t: 'slide', id: q.id, from: m[0], to: m[1], how: 'march' }); }
+      s.half = 0; if (fx) fx.push({ t: 'seq', list });
+    }
+    else if (k === 'hook') {
+      const z = from + Math.sign((to & 7) - (from & 7)) + 8 * Math.sign((to >> 3) - (from >> 3)), q = Object.assign({}, b[to], { m: true }); b[to] = null; b[z] = q; if (fx) fx.push({ t: 'slide', id: q.id, from: to, to: z, how: 'push' });
+    }
+    else if (k === 'hex') { const q = Object.assign({}, b[to], { t: 'f', sh: 0 }); dress(s, q); b[to] = q; if (fx) fx.push({ t: 'morph', id: q.id, sq: to, piece: q }); }
     crownPawns(s, fx);
   }
 
@@ -657,7 +765,7 @@ function createEngine() {
     }
     for (const e of s.items.filter(e => e.k === 'egg')) {
       if (e.left > 1) { s.items = s.items.map(q => q.sq === e.sq ? Object.assign({}, q, { left: q.left - 1 }) : q); continue; }
-      const got = attempt(s, (t, f) => { t.items = t.items.filter(q => q.sq !== e.sq); f.push({ t: 'item', k: 'hatch', sq: e.sq }); spawn(t, e.sq, pick(t, EXOTIC), e.c, f); });
+      const got = attempt(s, (t, f) => { t.items = t.items.filter(q => q.sq !== e.sq); f.push({ t: 'item', k: 'hatch', sq: e.sq }); if (!t.b[e.sq]) spawn(t, e.sq, pick(t, EXOTIC), e.c, f); }); // a piece pushed onto it just squashes it
       if (got) for (const g of got) fx.push(g);
     }
     s.blocks = s.blocks.map(b => Object.assign({}, b, { left: b.left - 1 }));
@@ -726,7 +834,7 @@ function createEngine() {
       const p = s.b[i];
       if (p && p.c === c && p.ab && p.ab.some(a => a.cd > 0)) {
         const used = mv.k === 'a' && p.id === st.b[mv.from].id ? mv.ab : '';
-        s.b[i] = Object.assign({}, p, { ab: p.ab.map(a => a.cd > 0 && a.k !== used ? { k: a.k, cd: Math.max(0, a.cd - (s.f.overclock ? 2 : 1)) } : a) });
+        s.b[i] = Object.assign({}, p, { ab: p.ab.map(a => a.cd > 0 && a.k !== used ? Object.assign({}, a, { cd: Math.max(0, a.cd - (s.f.overclock ? 2 : 1)) }) : a) });
       }
     }
     if (!s.result && prey && s.mode === 'grave' && prey.c < 2 && c < 2) spill(fx, attempt(s, (t, f) => {
@@ -809,7 +917,7 @@ function createEngine() {
   }
 
   /* ---------- the shop ---------- */
-  const PRICE = { laser: 5, blink: 4, shock: 3, shield: 3, freeze: 4, swap: 3, recruit: 5, charge: 3, grenade: 6, convert: 7 };
+  const PRICE = { laser: 5, blink: 4, shock: 3, shield: 3, freeze: 4, swap: 3, recruit: 5, charge: 3, grenade: 6, convert: 7, strike: 6, revive: 8, mine: 3, build: 3, flame: 6, rally: 3, hook: 4, hex: 7 };
   const EXTRAS = {
     shield: { name: 'Shield', icon: 'shield', price: 3, how: 'One of your pieces blocks one capture.' },
     freeze: { name: 'Cold snap', icon: 'snowflake', price: 4, how: 'Freeze an enemy piece for 2 of its turns.' },
@@ -843,7 +951,7 @@ function createEngine() {
       got = attempt(s, (t, f) => deliver(t, act.it, act.to, f)); if (got) fx.push({ t: 'buy', c, it: act.it, to: act.to });
     } else {
       const p = s.b[act.from]; if (!p || p.c !== c || royal(p)) return null; s.coins[c] += resale(p);
-      got = attempt(s, (t, f) => { t.b[act.from].sh = 0; kill(t, act.from, 'sold', f); }); if (got) fx.push({ t: 'sell', c, n: resale(p), sq: act.from });
+      got = attempt(s, (t, f) => { t.b[act.from].sh = 0; kill(t, act.from, 'sold', f); t.lost[c].pop(); }); if (got) fx.push({ t: 'sell', c, n: resale(p), sq: act.from });
     }
     if (!got) return null; spill(fx, got); s.ply++; s.ep = st.ep; refresh(s); return { state: s, fx, move: act };
   }
@@ -864,6 +972,7 @@ function createEngine() {
   const homeSpots = (s, c, deep) => where(s, (p, i) => open(s, i) && rel(i, c) < deep);
 
   const LIKES = { p: ['charge', 'charge', 'recruit', 'blink', '+bayonet', '+bayonet'], n: ['laser', 'laser', 'laser', 'shock', 'grenade'], b: ['convert', 'freeze', 'laser', 'blink'], r: ['shock', 'grenade', 'shield', '+spring'], q: ['freeze', 'blink', 'swap', '+spring'] };
+  Object.assign(LIKES, { p: LIKES.p.concat('mine', 'build'), n: LIKES.n.concat('strike', 'rally'), b: LIKES.b.concat('hex', 'revive'), r: LIKES.r.concat('hook', 'flame', 'build') });
   function grant(s, sq, force) {
     const p = s.b[sq]; let k = force || pick(s, LIKES[p.t] || Object.keys(ABILITIES).filter(x => x !== 'charge'));
     if (!force && k[0] !== '+' && rnd(s) < 0.2) k = pick(s, Object.keys(ABILITIES).filter(x => x !== 'charge'));
@@ -890,7 +999,7 @@ function createEngine() {
   }
 
   /* who: shown as a tag. 'both' unless the event picks a side at runtime. */
-  const aAn = t => (/^A/.test(TYPES[t].name) ? 'an ' : 'a ') + TYPES[t].name;
+  const aAn = t => (/^[AEIO]/.test(TYPES[t].name) ? 'an ' : 'a ') + TYPES[t].name;
   const EVENTS = {
     bayonet: { tier: 1, w: 3, name: 'Bayonets', icon: 'sword', desc: 'Pawns can also capture straight ahead.', run: lasting('bayonet', 24, true) },
     sprint: { tier: 1, w: 2, name: 'Pawn sprint', icon: 'chevrons-up', desc: 'Pawns can always move two squares.', run: lasting('sprint', 20, true) },
@@ -1285,6 +1394,12 @@ function createEngine() {
     undead: { tier: 4, w: 3, name: 'Night of the dead', icon: 'skull', desc: 'Up to three captured pieces on each side climb out of the ground.', run(s, fx) {
       let n = 0; for (const c of [0, 1]) for (const t of shuffle(s, s.lost[c]).slice(0, 3)) { const l = where(s, (p, i) => open(s, i) && rel(i, c) > 0 && rel(i, c) < 5); if (!l.length) break; const q = pick(s, l), p = make(s, t, c); s.b[q] = p; s.lost[c].splice(s.lost[c].indexOf(t), 1); fx.push({ t: 'spawn', piece: p, sq: q, how: 'rise' }); n++; } return n > 1;
     } },
+    specialists: {
+      tier: 2, w: 5, name: 'Specialists', icon: 'briefcase', desc: 'Each side gets a new piece with its own special ability.', run(s, fx) {
+        for (const c of [0, 1]) { const h = homeSpots(s, c, 3); if (!h.length) return false; spawn(s, pick(s, h), pick(s, GIFTED), c, fx); }
+      }
+    },
+    monsters: { tier: 4, w: 2, name: 'Monster night', icon: 'ghost', desc: 'Knights become vampires and bishops become gargoyles.', run: swapAll({ n: 'vampire', b: 'gargoyle' }, 2) },
     school: { tier: 4, w: 2, name: 'Magic school', icon: 'wand-sparkles', desc: 'Bishops become wizards and knights become liches.', run: swapAll({ b: 'w', n: 'l' }, 2) },
     modern: { tier: 4, w: 2, name: 'Modern warfare', icon: 'crosshair', desc: 'Rooks become tanks, bishops become archers, knights become bombers.', run: swapAll({ r: 't', b: 'i', n: 'v' }, 3) },
     rewind: { tier: 4, w: 3, name: 'Rewind', icon: 'rewind', desc: 'The board jumps back to how it was 3 turns ago. The dead are alive again.', run(s, fx) {
@@ -1375,13 +1490,14 @@ function createEngine() {
     if (s.items.length) for (const q of s.items) if (b[q.sq] && q.k === 'mine') v += (b[q.sq].c ? 1 : -1) * worth(b[q.sq]) * 0.8;
     return s.turn ? -v : v;
   }
+  const HOT = ['laser', 'grenade', 'convert', 'strike', 'flame', 'hex', 'revive'];
   let nodes = 0, deadline = 0, stop = false, killers = [], hist = {};
   function order(st, l, ply) {
     const b = st.b, k = killers[ply];
     for (const m of l) {
       let x = 0;
       if (m.cap >= 0) { const v = b[m.cap]; x = 10000 + (crown(v) ? 1e6 : worth(v) * 10) - TYPES[b[m.from].t].v; }
-      else if (m.k === 'a') x = m.ab === 'laser' || m.ab === 'grenade' || m.ab === 'convert' ? 9000 + (b[m.to] ? TYPES[b[m.to].t].v : 0) : 50;
+      else if (m.k === 'a') x = HOT.indexOf(m.ab) >= 0 ? 9000 + (b[m.to] ? TYPES[b[m.to].t].v : 0) : 50;
       if (m.promo) x += 9000;
       if (k && k.from === m.from && k.to === m.to) x += 5000;
       x += Math.min(4000, hist[m.from * 64 + m.to] || 0); m.o = x;

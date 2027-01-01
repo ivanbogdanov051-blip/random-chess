@@ -294,6 +294,81 @@ const Pieces = (() => {
     }),
   });
 
+  /* ---- third wave ---- */
+  const eyesAt = (x, y, z, r) => both(k => ball(r || .024, x, y, z * k, 10));
+  const leg = (x, z, h, r) => cyl(r, r * 1.15, h, x, .17 + h / 2, z, 12);
+  // A flat outline in the x/y plane, given some thickness.
+  const slab = (pts, d, bevel) => { const q = new T.Shape(); pts.forEach((p, i) => q[i ? 'lineTo' : 'moveTo'](p[0], p[1])); q.closePath(); return new T.ExtrudeGeometry(q, { depth: d, bevelEnabled: true, bevelThickness: bevel || .012, bevelSize: bevel || .012, bevelSegments: 1 }).translate(0, 0, -d / 2); };
+  const wingShape = pts => { const w = new T.Shape(); w.moveTo(0, 0); for (const p of pts) w.quadraticCurveTo(...p); w.closePath(); return new T.ExtrudeGeometry(w, { depth: .02, bevelEnabled: true, bevelThickness: .008, bevelSize: .008, bevelSegments: 1, curveSegments: 8 }); };
+  Object.assign(BUILD, {
+    ninja: () => ({
+      h: 1.08, body: [turned(FOOT.concat([[.24, .18], [.15, .32], [.13, .44], [.19, .64], [.17, .72], [.07, .77]])), new T.SphereGeometry(.16, 20, 14).scale(1, 1.05, 1).translate(.01, .88, 0)].concat(both(z => taper([[.02, .68, z * .17], [.1, .55, z * .24], [.22, .6, z * .17]], .055, .042))),
+      accent: [foot(), torus(.158, .026, 0).rotateZ(.06).translate(.01, .93, 0), torus(.137, .024, .45), egg(.1, .095, .885, 0, .72, .36, 1.12), taper([[-.13, .94, .02], [-.28, .99, .07], [-.4, .92, .03]], .03, .012), taper([[-.13, .94, -.02], [-.26, .9, -.07], [-.36, .8, -.05]], .03, .012), at(new T.BoxGeometry(.03, .62, .045), 0, 0, 0).rotateX(.75).translate(-.2, .68, 0), at(new T.CylinderGeometry(.055, .055, .02, 10), 0, .2, 0).rotateX(.75).translate(-.2, .68, 0)],
+    }),
+    angel: () => ({
+      h: 1.36, float: true, body: [turned([[0, .5], [.26, .1, 1], [.32, .05, 1], [.24, .26], [.15, .56], [.17, .72], [.075, .82]], 40), ball(.135, .01, .94, 0), egg(.145, -.03, .97, 0, 1, .95, 1.06)].concat(both(z => taper([[.03, .7, z * .14], [.16, .6, z * .14], [.24, .7, z * .03]], .05, .035))),
+      accent: [torus(.15, .02, 1.2), torus(.318, .016, .06), torus(.157, .016, .57)].concat(both(z => ball(.02, .135, .95, z * .05, 8)), [egg(.034, .27, .73, 0, .8, 1.5, .8)]),
+      wing: wingShape([[.12, .42, .42, .5], [.62, .5, .66, .34], [.56, .3, .54, .2], [.46, .18, .42, .06], [.32, .06, .28, -.06], [.12, -.08, 0, 0]]),
+    }),
+    goblin: () => ({
+      h: .92, body: [stand(), egg(.19, 0, .4, 0, 1, 1.05, 1.05), egg(.18, .05, .68, 0, 1.02, .92, 1.05), cone(.05, .17, 10).rotateZ(-1.75).translate(.27, .655, 0)].concat(both(z => cone(.075, .32, 8).scale(1, 1, .5).rotateX(z * 1.25).translate(.0, .76, z * .29)), both(z => leg(.02, z * .1, .14, .06)), both(z => taper([[.02, .48, z * .18], [.14, .36, z * .24], [.25, .42, z * .14]], .048, .04))),
+      accent: [foot(), torus(.19, .022, .33), ball(.105, .28, .47, 0, 14)].concat(around(6, .125, (x, z, a) => cone(.024, .07, 6).rotateZ(-Math.PI / 2).rotateY(-a).translate(.28 + x, .47, z)), [cone(.024, .07, 6).translate(.28, .605, 0)], eyesAt(.205, .73, .075, .03), [egg(.15, -.2, .46, 0, .8, 1.15, 1.1)]),
+    }),
+    mason: () => {
+      const brick = (x, y, z, w, d) => at(new T.RoundedBoxGeometry(w, .125, d, 1, .02), x, y, z), rows = [];
+      for (let i = 0; i < 4; i++) { const y = .245 + i * .137; if (i % 2) rows.push(brick(-.1, y, 0, .19, .4), brick(.1, y, 0, .19, .4)); else rows.push(brick(0, y, .1, .4, .19), brick(0, y, -.1, .4, .19)); }
+      return { h: 1.16, body: [stand()].concat(rows, [ball(.145, 0, .88, 0), box(.09, .09, .3, .16, .6, .16)]), accent: [foot(), new T.SphereGeometry(.175, 20, 10, 0, 6.283, 0, 1.5).translate(0, .92, 0), cyl(.225, .225, .025, .03, .925, 0, 24), box(.3, .035, .05, 0, 1.1, 0), cyl(.022, .022, .62, .26, .68, .26, 8), at(new T.RoundedBoxGeometry(.13, .13, .27, 1, .03), .26, 1.02, .26)].concat(eyesAt(.135, .865, .05, .02)) };
+    },
+    hound: () => {
+      const head = (z, y, x) => { const a = z * -1.6, put = g => g.rotateY(a).translate(x, y, z); return { body: [taper([[-.02, .5, z * .4], [x * .5, y - .1, z * .8], [x, y, z]], .105, .085), put(ball(.115, 0, 0, 0, 16)), put(at(new T.RoundedBoxGeometry(.18, .09, .11, 1, .03), .13, -.02, 0))].concat(both(k => put(cone(.04, .14, 6).rotateX(k * .2).translate(-.03, .13, k * .065)))), accent: both(k => put(ball(.022, .085, .045, k * .055, 8))).concat([put(ball(.026, .222, .01, 0, 8)), put(at(new T.TorusGeometry(.098, .018, 6, 18), 0, 0, 0).rotateY(Math.PI / 2).rotateZ(-.5).translate(-.07, -.075, 0))]) }; };
+      const H = [head(0, .84, .17), head(.23, .7, .15), head(-.23, .7, .15)];
+      return { h: 1.05, body: [stand(), egg(.2, -.1, .47, 0, 1.45, .92, 1)].concat(both(z => leg(.1, z * .13, .26, .055)), both(z => leg(-.25, z * .13, .26, .055)), H.flatMap(h => h.body)), accent: [foot(), taper([[-.36, .52, 0], [-.46, .62, 0], [-.44, .76, 0]], .035, .012), cone(.045, .1, 6).translate(-.44, .8, 0)].concat(H.flatMap(h => h.accent), [-.02, -.13, -.24].map(x => cone(.03, .1, 6).rotateZ(.3).translate(x, .67, 0))) };
+    },
+    general: () => ({
+      h: 1.42, body: [turned(FOOT.concat([[.28, .19], [.2, .34], [.16, .5], [.22, .7], [.2, .78], [.085, .83]])), ball(.135, .01, .94, 0), new T.SphereGeometry(.165, 20, 10, 0, 6.283, 0, 1.7).translate(-.01, .97, 0)].concat(both(z => egg(.095, 0, .76, z * .2, 1.1, .75, 1)), [taper([[0, .74, .22], [.1, .6, .28], [.22, .64, .27]], .052, .042)]),
+      accent: [foot(), torus(.166, .024, .51), slab([[-.24, 1.0], [-.21, 1.2], [-.05, 1.3], [.12, 1.24], [.13, 1.13], [0, 1.15], [-.12, 1.1], [-.16, .95]], .05), torus(.163, .018, .965), cyl(.016, .016, 1.15, .24, .74, .27, 8), ball(.032, .24, 1.33, .27, 10), slab([[0, 0], [-.36, -.02], [-.28, -.13], [-.36, -.25], [0, -.26]], .014, .006).translate(.23, 1.29, .27), egg(.045, .2, .7, 0, .5, 1.1, 1.1)].concat(eyesAt(.135, .945, .05, .02)),
+    }),
+    pirate: () => ({
+      h: 1.16, body: [turned(FOOT.concat([[.27, .19], [.2, .34], [.15, .5], [.19, .68], [.08, .78]])), ball(.14, .01, .87, 0), egg(.15, 0, .98, 0, 1, .8, 1), slab([[-.33, .02], [-.2, .12], [-.1, .22], [0, .25], [.1, .22], [.2, .12], [.33, .02], [.2, -.02], [-.2, -.02]], .03, .022).rotateY(Math.PI / 2).translate(.12, .97, 0), slab([[-.33, .02], [-.2, .14], [0, .2], [.2, .14], [.33, .02], [.2, -.02], [-.2, -.02]], .03, .022).rotateY(Math.PI / 2).translate(-.11, .97, 0)].concat(both(z => taper([[0, .68, z * .16], [.08, .56, z * .26], [.2, .58, z * .24]], .055, .042))),
+      accent: [foot(), torus(.156, .024, .5), new T.TorusGeometry(.062, .017, 8, 16, 4.2).rotateZ(-1.9).translate(.285, .6, .24), cyl(.05, .035, .05, 0, 0, 0, 10).rotateZ(-1.57).translate(.215, .585, .24), slab([[0, -.02], [.24, 0], [.37, .08], [.2, .045], [0, .035]], .015, .006).rotateZ(.6).translate(.2, .58, -.24), ball(.042, .118, .895, .055, 10), torus(.137, .008, 0).rotateX(.5).translate(.01, .9, 0), ball(.022, .136, .895, -.055, 8), egg(.075, .09, .78, 0, .8, 1.1, 1), ball(.05, .15, 1.1, 0, 12), box(.02, .022, .15, .155, 1.035, 0)],
+    }),
+    witch: () => ({
+      h: 1.42, float: true, body: [turned([[0, .52], [.2, .28, 1], [.27, .2, 1], [.2, .42], [.14, .62], [.16, .74], [.07, .82]], 40), ball(.13, .02, .91, 0), turned([[.27, .97, 1], [.27, .99, 1], [.145, 1.01, 1], [.1, 1.14], [.055, 1.26]]), taper([[0, 1.22, 0], [-.05, 1.32, 0], [-.15, 1.36, 0], [-.2, 1.29, 0]], .062, .014), cone(.032, .12, 8).rotateZ(-1.75).translate(.18, .9, 0)].concat(both(z => taper([[.03, .7, z * .13], [.16, .56, z * .14], [.26, .42, z * .04]], .048, .036))),
+      accent: [torus(.138, .022, 1.035), new T.CylinderGeometry(.02, .02, .95, 8).rotateZ(Math.PI / 2).translate(.08, .38, 0), new T.ConeGeometry(.1, .3, 12).rotateZ(-Math.PI / 2).translate(-.46, .38, 0), at(new T.TorusGeometry(.05, .014, 6, 14).rotateY(Math.PI / 2), -.34, .38, 0), torus(.268, .014, .215)].concat(eyesAt(.14, .935, .052, .02), both(z => taper([[-.02, .97, z * .11], [-.06, .82, z * .16], [-.07, .7, z * .14]], .045, .018))),
+    }),
+    vampire: () => ({
+      h: 1.24, body: [turned(FOOT.concat([[.26, .19], [.17, .36], [.14, .56], [.17, .74], [.07, .82]])), new T.SphereGeometry(.14, 20, 14).scale(1, 1.12, .95).translate(.02, .97, 0), new T.CylinderGeometry(.17, .37, .68, 28, 1, true, Math.PI + .55, 5.18 - Math.PI + 1).translate(-.02, .5, 0), new T.CylinderGeometry(.185, .385, .68, 28, 1, true, Math.PI + .55, 5.18 - Math.PI + 1).translate(-.02, .5, 0)].concat(both(z => cone(.035, .14, 6).rotateX(z * .35).translate(-.01, 1.07, z * .13))),
+      accent: [foot()].concat(both(z => slab([[-.13, 0], [.05, 0], [.1, .1], [-.02, .22], [-.18, .28]], .018, .008).rotateY(z * -.25).translate(-.02, .78, z * .16)), [egg(.143, -.012, 1.02, 0, 1, .9, .97), cone(.04, .08, 3).rotateZ(Math.PI).translate(.135, 1.05, 0), egg(.05, .155, .74, 0, .5, 1.2, 1)], both(z => cone(.013, .055, 6).rotateZ(Math.PI).translate(.148, .89, z * .032)), eyesAt(.152, .985, .05, .019)),
+    }),
+    rhino: () => ({
+      h: .92, body: [stand(), egg(.27, -.1, .55, 0, 1.2, .92, .94), egg(.19, .12, .62, 0, 1.05, 1, .95), taper([[.16, .64, 0], [.32, .6, 0], [.48, .5, 0]], .165, .1), ball(.1, .48, .5, 0, 14)].concat(both(z => leg(.09, z * .15, .28, .085)), both(z => leg(-.27, z * .15, .28, .085)), both(z => cone(.05, .13, 8).rotateX(z * .35).translate(.2, .82, z * .11))),
+      accent: [foot(), taper([[.5, .56, 0], [.57, .7, 0], [.55, .88, 0]], .062, .008), taper([[.38, .67, 0], [.42, .76, 0], [.41, .83, 0]], .04, .008), taper([[-.41, .6, 0], [-.47, .5, 0], [-.46, .4, 0]], .02, .014), egg(.28, -.08, .575, 0, .3, .94, .95), egg(.275, -.24, .545, 0, .22, .85, .86)].concat(eyesAt(.36, .635, .105, .022)),
+    }),
+    spider: () => {
+      const legs = []; for (const z of [1, -1]) for (let i = 0; i < 4; i++) { const a = (.5 + i * .62) * z, c = Math.cos(a), n = Math.sin(a); legs.push(taper([[.05 + c * .1, .42, n * .1], [.05 + c * .3, .68, n * .3], [.03 + c * .45, .42, n * .43], [.02 + c * .5, .03, n * .47]], .04, .014, 14)); }
+      return { h: .86, body: [turned([[0, .1], [.27, .02, 1], [.3, .04], [.29, .09, 1], [0, .12]]), egg(.24, -.2, .56, 0, 1.15, .95, 1, -.25), egg(.15, .1, .44, 0, 1.05, .8, 1)].concat(legs), accent: [torus(.292, .018, .06), slab([[-.07, .1], [.07, .1], [.015, 0], [.07, -.1], [-.07, -.1], [-.015, 0]], .02, .006).rotateX(-Math.PI / 2).rotateZ(-.25).translate(-.2, .785, 0)].concat(eyesAt(.24, .47, .045, .034), eyesAt(.215, .53, .09, .02), both(z => cone(.022, .1, 6).rotateZ(Math.PI - .3).translate(.245, .345, z * .045))) };
+    },
+    mimic: () => {
+      const lid = new T.CylinderGeometry(.22, .22, .58, 20, 1, false, 0, Math.PI).rotateX(Math.PI / 2).translate(.22, 0, 0).rotateZ(.62).translate(-.22, .58, 0);
+      const teeth = (n, y, x, up) => Array.from({ length: n }, (_, i) => cone(.034, .1, 5).rotateZ(up ? 0 : Math.PI).translate(x, y, -.225 + i * .45 / (n - 1)));
+      return { h: .98, body: [stand(), box(.46, .32, .58, 0, .36, 0), lid], accent: [foot(), box(.48, .05, .6, 0, .25, 0)].concat(teeth(6, .56, .2, true), both(z => box(.49, .34, .05, 0, .36, z * .2)), teeth(5, 0, .4, false).map(g => g.translate(-.275, .79, 0)), eyesAt(.16, .7, .1, .045), [taper([[.02, .54, 0], [.2, .57, 0], [.33, .48, 0], [.38, .34, 0]], .065, .04), torus(.05, .014, 0).rotateZ(Math.PI / 2).translate(.245, .4, 0)]) };
+    },
+    slime: () => {
+      const g = turned([[0, .03], [.36, .03, 1], [.4, .08], [.35, .2], [.29, .38], [.21, .56], [.1, .68], [0, .71]], 44), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + Math.max(0, .3 - y) * .42 * Math.sin(a * 7) + .05 * Math.sin(a * 2 + y * 6); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.computeVertexNormals();
+      return { h: .76, body: [g, taper([[0, .66, 0], [-.03, .74, 0], [-.09, .75, 0]], .06, .015), ball(.09, .3, .1, .3, 14), ball(.06, -.33, .08, -.27, 12)], accent: eyesAt(.235, .47, .09, .052).concat([taper([[.29, .33, .1], [.325, .29, .04], [.325, .29, -.04], [.29, .33, -.1]], .018, .018), ball(.045, .05, .6, .15, 10), ball(.03, -.15, .5, .2, 10), ball(.036, -.1, .55, -.17, 10)]) };
+    },
+    hedgehog: () => {
+      const spikes = []; for (let i = 0; i < 46; i++) { const y = 1 - (i + .5) / 46 * 1.35, a = i * 2.39996, r = Math.sqrt(1 - y * y), d = new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r); if (d.x > .62 || d.y < -.35) continue; const lean = new T.Vector3(d.x - .45, d.y + .1, d.z).normalize(); spikes.push(cone(.035, .2, 5).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), lean)).translate(-.04 + d.x * .29, .42 + d.y * .25, d.z * .29)); }
+      return { h: .78, body: [stand(), egg(.27, -.03, .41, 0, 1.08, .92, 1.03), taper([[.17, .4, 0], [.3, .38, 0], [.42, .38, 0]], .15, .035)].concat(both(z => egg(.06, .15, .2, z * .13, 1.4, .6, .9)), both(z => egg(.05, .16, .56, z * .13, .5, 1, 1))), accent: [foot(), ball(.04, .435, .385, 0, 10)].concat(spikes, eyesAt(.285, .46, .08, .024)) };
+    },
+    gargoyle: () => ({
+      h: 1.16, body: [turned(FOOT.concat([[.3, .17, 1], [.24, .19, 1], [.24, .3, 1], [.28, .32, 1], [.28, .36, 1], [0, .37]])), egg(.19, -.03, .6, 0, 1, 1.15, 1.05, -.3), egg(.125, .13, .87, 0, 1.1, .95, .95), at(new T.RoundedBoxGeometry(.13, .08, .13, 1, .025), .23, .83, 0)].concat(both(z => egg(.1, .06, .45, z * .16, 1.4, .9, .7, .3)), both(z => taper([[.05, .7, z * .17], [.14, .55, z * .2], [.2, .4, z * .13]], .055, .045)), both(z => cone(.03, .12, 6).rotateX(z * 1).translate(.08, .92, z * .15))),
+      accent: [foot(), torus(.282, .016, .34)].concat(both(z => taper([[.08, .95, z * .06], [.05, 1.08, z * .11], [.12, 1.16, z * .12]], .034, .008)), eyesAt(.232, .9, .055, .022), both(z => cone(.014, .05, 5).rotateZ(Math.PI).translate(.285, .785, z * .035)), [taper([[-.2, .46, 0], [-.33, .42, .04], [-.4, .52, .1], [-.36, .6, .13]], .035, .012)]),
+      wing: wingShape([[.08, .4, .36, .52], [.5, .4, .5, .22], [.42, .24, .38, .08], [.28, .14, .22, -.02], [.1, .04, 0, 0]]),
+    }),
+  });
+
   const cache = {};
   function geo(t) {
     if (cache[t]) return cache[t];

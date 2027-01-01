@@ -10,6 +10,7 @@ const UI = (() => {
   const put = (root, ...kids) => root.replaceChildren(...kids.flat().filter(x => x !== null && x !== undefined && x !== false));
   const icon = (n, s) => { const t = document.createElement('template'); t.innerHTML = iconSVG(n, s); return t.content.firstChild; };
   const turns = left => Math.max(1, Math.ceil(left / 2));
+  const about = t => { const T = Rules.TYPES[t], A = T.born && Rules.ABILITIES[T.born]; return T.how + (A ? ' Built-in ability, ' + A.name + ': ' + A.how[0].toLowerCase() + A.how.slice(1) : ''); };
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   const SIDE = ['White', 'Black', 'The Reality King'];
 
@@ -54,7 +55,7 @@ const UI = (() => {
         line(ic('video'), 'Look around', 'Drag the background to turn the board, scroll or pinch to zoom, press F for full screen. Select an enemy piece to see where it can go.'),
       ],
       modes: () => Object.values(Rules.MODES).map(m => line(ic(m.icon), m.name, m.how)),
-      pieces: () => 'pnbrqkcazxgojdefhilmstuvwy'.split('').map(t => line(el('img', { src: View.thumb(t, 0), alt: '' }), T[t].name, T[t].how)),
+      pieces: () => ['p', 'n', 'b', 'r', 'q', 'k', 'y'].concat(Rules.EXOTIC).map(t => line(el('img', { src: View.thumb(t, 0), alt: '' }), T[t].name, about(t))),
       powers: () => Object.values(Rules.ABILITIES).map(a => line(ic(a.icon), a.name, a.how + ' Recharges in ' + a.cd + ' turns.')).concat(Object.values(Rules.TRAITS).map(a => line(ic(a.icon), a.name, a.how))),
       events: () => Object.values(Rules.EVENTS).map(e => line(ic(e.icon), e.name, e.desc + ' (' + Rules.LEVELS[e.tier].name + (e.tier < 5 ? ' and up)' : ' only)'))),
     };
@@ -97,7 +98,7 @@ const UI = (() => {
     open([xBtn(), el('h3', {}, 'Shop'), el('p', {}, el('span', { className: 'coins' }, plural(have, 'coin')), ' to spend. Buying does not use up your move. To sell a piece, select it on the board.'), tabs, body], true); dlg.classList.add('wide');
     seg(tabs, [{ v: 'p', label: 'Pieces' }, { v: 'a', label: 'Abilities' }, { v: 'x', label: 'Tricks' }], aisle, v => {
       aisle = v; const l = Rules.wares().filter(it => it[0] === v).sort((a, b) => Rules.cost(a) - Rules.cost(b));
-      put(body, l.map(it => { const w = ware(it), n = Rules.cost(it); return el('button', { type: 'button', disabled: n > have, on: () => { shut(); buy(it); } }, v === 'p' ? el('img', { src: View.thumb(it.slice(2), c), alt: '' }) : el('span', { className: 'ic' }, icon(w.icon, 26)), el('b', {}, w.name), el('span', { className: 'coins' }, plural(n, 'coin')), el('span', {}, w.how)); }));
+      put(body, l.map(it => { const w = ware(it), n = Rules.cost(it); return el('button', { type: 'button', disabled: n > have, on: () => { shut(); buy(it); } }, v === 'p' ? el('img', { src: View.thumb(it.slice(2), c), alt: '' }) : el('span', { className: 'ic' }, icon(w.icon, 26)), el('b', {}, w.name), el('span', { className: 'coins' }, plural(n, 'coin')), el('span', {}, v === 'p' ? about(it.slice(2)) : w.how)); }));
     });
   }
 

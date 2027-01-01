@@ -427,10 +427,96 @@ const View = (() => {
       p.dis(0); p.m.root.scale.set(1, 1, 1); at(p, B, B, 1); await tw(.13, k => { p.y = .9 * (1 - k); if (k > .7) hit(); }, E.in3); p.y = 0; squash(p, .65); Snd.play('slam'); shake(.5); ripple(B[0], B[1], 1.4, 8); puff(B[0], B[1], 18, 3.4); settle(p, .65); await wait(.1);
     },
   });
+  /* ---- third wave ---- */
+  const hold = p => [p.holder.position.x, p.holder.position.z];
+  const smoke = (X, n, c) => { for (let i = 0; i < n; i++) dust.add({ x: X[0] + rand(-.25, .25), y: rand(.1, 1.1), z: X[1] + rand(-.25, .25), vx: rand(-.9, .9), vy: rand(.1, .8), vz: rand(-.9, .9), life: rand(.45, .9), s: rand(.25, .45), grow: 1.6, a: .5, c: col(c || '#4a4650') }); };
+  Object.assign(MOVE, {
+    async ninja(p, A, B, hit, D) { // a cloud of smoke, a somersault out of it, a silent landing
+      face(p, B[0] - A[0], B[1] - A[1], .1); await tw(.1, k => squash(p, 1 - .3 * k), E.out); Snd.play('poof'); smoke(A, 16); const end = ribbon(p, vein(p), .5, .75, .2);
+      await tw(.3, (k, l) => { at(p, A, B, k); p.y = 4 * .95 * l * (1 - l); p.m.rig.rotation.z = -6.283 * l; squash(p, .8); if (l > .85) hit(); }, E.io); end(); p.y = 0; p.m.rig.rotation.z = 0; Snd.play('tap');
+      if (D.cap) { Snd.play('draw'); beam(V3(B[0] - .55, .9, B[1] - .3), V3(B[0] + .55, .3, B[1] + .3), [[.012, '#ffffff', 1], [.04, '#dfe8ff', .5]], .22); } squash(p, .6); ripple(B[0], B[1], .2, 1.4); settle(p, .6);
+    },
+    async strike(p, A, B, hit) { // gone, a beat of nothing, three slashes
+      face(p, B[0] - A[0], B[1] - A[1], .1); Snd.play('poof'); smoke(A, 26); await tw(.14, k => p.dis(k), E.out); at(p, A, B, 1); p.y = 1.3; await wait(.16);
+      for (let i = 0; i < 3; i++) { const a = rand(0, 3.14), c = Math.cos(a) * .7, s = Math.sin(a) * .7; Snd.play('draw'); beam(V3(B[0] - c, .55 - s * .6, B[1] - c * .4), V3(B[0] + c, .55 + s * .6, B[1] + c * .4), [[.014, '#ffffff', 1], [.05, vein(p), .6]], .25); await wait(.07); }
+      Snd.play('whoosh'); hit(); shake(.3); smoke(B, 12); await tw(.2, k => { p.dis(1 - k); p.y = 1.3 * (1 - k); p.m.root.rotation.y += .3; }, E.in); p.dis(0); p.y = 0; Snd.play('thud'); ripple(B[0], B[1], .6, 2.4); settle(p, .65);
+    },
+    async angel(p, A, B, hit, D) { // rises on a column of light, drifts over, touches down
+      face(p, B[0] - A[0], B[1] - A[1], .3); p.flap = .5; Snd.play('choir'); beam(V3(A[0], 0, A[1]), V3(A[0], 7, A[1]), [[.1, '#fff6d8', .5], [.32, '#ffe9b0', .16]], .55); await tw(.26, k => { p.y = .95 * k; }, E.out); const end = ribbon(p, '#fff0c4', .2, .9, .7);
+      await tw(.38 + D.len * .05, (k, l) => { at(p, A, B, k); p.y = .95 + .12 * Math.sin(l * 9); p.m.rig.rotation.z = -.22 * Math.sin(l * Math.PI); if (Math.random() < .4) dust.add({ x: p.holder.position.x + rand(-.3, .3), y: p.y + rand(.3, .9), z: p.holder.position.z + rand(-.3, .3), vx: rand(-.2, .2), vy: -.35, vz: rand(-.2, .2), life: 1.1, s: .09, grow: 1, a: .8, c: col('#ffffff') }); if (D.len * (1 - k) < .4) hit(); }, E.io);
+      end(); await tw(.24, k => { p.y = .95 * (1 - k); }, E.io); p.y = 0; p.flap = 0; p.m.rig.rotation.z = 0; ripple(B[0], B[1], .35, 2.2); burst(B[0], .2, B[1], 14, '#fff0c4', { v: 2.4 }); settle(p, .92);
+    },
+    async goblin(p, A, B, hit, D) { // scurries in nervous zigzags, looking both ways
+      const n = steps(A, B) * 3, dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz) || 1; await face(p, dx, dz, .06); const y0 = p.m.root.rotation.y; await tw(.16, k => { p.m.root.rotation.y = y0 + Math.sin(k * 6.283) * .7; });
+      for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1, off = i < n - 1 ? .16 * s : 0, a = hold(p), b = mix(A, B, (i + 1) / n); b[0] -= dz / L * off; b[1] += dx / L * off; await tw(.085, (k, l) => { at(p, a, b, l); p.y = .16 * Math.sin(l * Math.PI); p.m.rig.rotation.x = .22 * s; p.m.rig.rotation.z = -.22; if (i === n - 1 && l > .4) hit(); }, E.lin); Snd.play('tick'); puff(b[0], b[1], 2, .8); }
+      p.y = 0; p.m.rig.rotation.set(0, 0, 0); Snd.play('hop'); await tw(.2, (k, l) => { p.y = .9 * l * (1 - l); }, E.lin); p.y = 0; ripple(B[0], B[1], .25, 1.5); settle(p, .75);
+    },
+    async mason(p, A, B, hit, D) { // stomps along, a course of bricks popping up under every step
+      const n = steps(A, B); await face(p, B[0] - A[0], B[1] - A[1], .15);
+      for (let i = 0; i < n; i++) { const a = mix(A, B, i / n), b = mix(A, B, (i + 1) / n); await tw(.25, (k, l) => { at(p, a, b, k); p.y = .55 * Math.sin(l * Math.PI); p.m.rig.rotation.z = .16 * Math.sin(l * 6.283); if (i === n - 1 && l > .75) hit(); }, E.in); p.y = 0; Snd.play('grind'); Snd.play('thud'); shake(.2); ripple(b[0], b[1], .85, 2.4); puff(b[0], b[1], 8, 1.7); burst(b[0], .1, b[1], 5, set.dark, { v: 2.6 }); squash(p, .78); await tw(.09, k => squash(p, .78 + .22 * k), E.out); }
+      p.m.rig.rotation.z = 0; if (D.cap) { Snd.play('clang'); await tw(.2, k => { p.m.rig.rotation.z = -.4 * Math.sin(k * Math.PI); }); p.m.rig.rotation.z = 0; } settle(p, .9);
+    },
+    async hound(p, A, B, hit, D) { // growl, two galloping bounds, all three heads at once
+      const n = 2; await face(p, B[0] - A[0], B[1] - A[1], .12); Snd.play('growl'); await tw(.2, k => { p.m.rig.rotation.z = .14 * k; squash(p, 1 - .14 * k); p.m.rig.rotation.x = .03 * Math.sin(k * 60); }, E.out); p.m.rig.rotation.x = 0;
+      for (let i = 0; i < n; i++) { const a = mix(A, B, i / n), b = mix(A, B, (i + 1) / n); Snd.play('whoosh'); await tw(.21, (k, l) => { at(p, a, b, l); p.y = 4 * .62 * l * (1 - l); p.m.rig.rotation.z = .38 - .8 * l; squash(p, 1.08); burst(p.holder.position.x, .12 + p.y, p.holder.position.z, 1, '#ff7a3a', { v: 1.2, life: .45 }); if (i === n - 1 && l > .75) hit(); }, E.lin); p.y = 0; Snd.play('thud'); ripple(b[0], b[1], .55, 2); puff(b[0], b[1], 7, 1.8); }
+      p.m.rig.rotation.z = 0; Snd.play('bark'); if (D.cap) { Snd.play('chomp'); const y0 = p.m.root.rotation.y; await tw(.24, k => { p.m.root.rotation.y = y0 + Math.sin(k * 25) * .3 * (1 - k); }); } settle(p, .7);
+    },
+    async general(p, A, B, hit, D) { // a parade: quick march in place, then onward, stamp, salute
+      const n = Math.max(2, steps(A, B) * 2); await face(p, B[0] - A[0], B[1] - A[1], .16); Snd.play('trumpet');
+      for (let i = 0; i < n; i++) { const a = mix(A, B, i / n), b = mix(A, B, (i + 1) / n), s = i % 2 ? 1 : -1; await tw(.16, (k, l) => { at(p, a, b, l); p.y = (D.len > 2 ? .5 : .24) * Math.sin(l * Math.PI); p.m.rig.rotation.x = .09 * s * Math.sin(l * Math.PI); if (i === n - 1 && l > .6) hit(); }, E.io); p.y = 0; Snd.play('tap'); ripple(b[0], b[1], .35, 1.5); }
+      p.m.rig.rotation.x = 0; Snd.play('thud'); shake(.18); ripple(B[0], B[1], .8, 2.8); puff(B[0], B[1], 7, 1.7); await tw(.18, k => { p.m.rig.rotation.z = .15 * Math.sin(k * Math.PI); }); p.m.rig.rotation.z = 0; settle(p, .88);
+    },
+    async pirate(p, A, B, hit, D) { // swings across on a rope that hangs from nowhere
+      const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz) || 1, top = V3((A[0] + B[0]) / 2, 5.2, (A[1] + B[1]) / 2); await face(p, dx, dz, .12); Snd.play('whoosh'); await tw(.16, k => { p.y = 1.25 * k; p.m.rig.rotation.z = .4 * k; }, E.out); let last = 0;
+      await tw(.42 + L * .03, (k, l) => { at(p, A, B, k); p.y = 1.25 - .85 * Math.sin(k * Math.PI) * Math.min(1, L / 2); p.m.rig.rotation.z = .4 - .95 * k; if (time - last > .03) { last = time; beam(V3(p.holder.position.x, p.y + 1.1, p.holder.position.z), top, [[.016, '#c9a26a', .9]], .06); } if (D.cap && L * (1 - k) < .7) hit(); }, E.io);
+      Snd.play(D.cap ? 'clang' : 'hop'); await tw(.16, k => { p.y = 1.25 * (1 - k); p.m.rig.rotation.z = -.55 * (1 - k); if (k > .7) hit(); }, E.in); p.y = 0; p.m.rig.rotation.z = 0; Snd.play('thud'); shake(.16); ripple(B[0], B[1], .7, 2.3); puff(B[0], B[1], 8, 1.9); settle(p, .7);
+    },
+    async witch(p, A, B, hit, D) { // up, one loop-the-loop, down
+      face(p, B[0] - A[0], B[1] - A[1], .14); Snd.play('cackle'); const end = ribbon(p, vein(p), .25, .5, .7), far = D.len > 1.6; await tw(.2, k => { p.y = .9 * k; p.m.rig.rotation.z = .3 * k; }, E.out);
+      await tw(far ? .8 : .42, (k, l) => { at(p, A, B, l * l * (3 - 2 * l)); const w = far ? clamp((l - .2) / .6, 0, 1) : 0; p.y = .9 + (far ? .75 * (1 - Math.cos(w * 6.283)) : .2 * Math.sin(l * 3.14)); p.m.rig.rotation.z = .3 * (1 - l) + 6.283 * w; p.m.rig.rotation.x = far ? 0 : .3 * Math.sin(l * 6.283); burst(p.holder.position.x, p.y + .4, p.holder.position.z, 1, l % .2 < .1 ? '#b98cff' : vein(p), { v: .9, g: .6 }); if (l > .93) hit(); }, E.lin);
+      end(); await tw(.17, k => { p.y = .9 * (1 - k); }, E.in); p.y = 0; p.m.rig.rotation.set(0, 0, 0); ripple(B[0], B[1], .45, 2.2); Snd.play('tap'); settle(p, .85);
+    },
+    async vampire(p, A, B, hit, D) { // bursts into bats, which put themselves back together
+      const c = '#1a1016', bats = X => { for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283; dust.add({ x: X[0] + Math.cos(a) * .15, y: rand(.3, 1.2), z: X[1] + Math.sin(a) * .15, vx: Math.cos(a) * rand(1, 2.6), vy: rand(.2, 1.8), vz: Math.sin(a) * rand(1, 2.6), life: rand(.35, .65), s: .13, grow: .8, a: .95, c: col(c) }); } };
+      await tw(.14, k => { squash(p, 1 + .12 * k); p.y = .2 * k; }, E.out); Snd.play('bats'); bats(A); await tw(.13, k => p.dis(k), E.out); const nx = -(B[1] - A[1]) / D.len, nz = (B[0] - A[0]) / D.len;
+      await tw(.34 + D.len * .03, (k, l) => { at(p, A, B, k); for (let i = 0; i < 3; i++) { const w = Math.sin(l * 13 + i * 2.1) * .42 * Math.sin(l * Math.PI + .2); dust.add({ x: p.holder.position.x + nx * w, y: .8 + .35 * Math.sin(l * 17 + i * 1.7), z: p.holder.position.z + nz * w, vx: rand(-.4, .4), vy: rand(-.2, .5), vz: rand(-.4, .4), life: .28, s: .17, grow: .7, a: .95, c: col(c) }); } if (l > .9) hit(); }, E.io);
+      bats(B); await tw(.2, k => { p.dis(1 - k); p.y = .2 * (1 - k); squash(p, 1.12 - .12 * k); }, E.in); p.dis(0); p.y = 0; if (D.cap) { Snd.play('chomp'); burst(B[0], .8, B[1], 18, '#c2203a', { v: 3 }); } ripple(B[0], B[1], .4, 2); settle(p, .85);
+    },
+    async rhino(p, A, B, hit, D) { // paws the ground twice, then there is no stopping it
+      const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L; await face(p, dx, dz, .14);
+      if (L < 1.6 && !D.cap) { Snd.play('tap'); await tw(.3, (k, l) => { at(p, A, B, k); p.m.rig.rotation.x = .1 * Math.sin(l * 12); hit(); }, E.io); p.m.rig.rotation.x = 0; ripple(B[0], B[1], .4, 1.8); settle(p, .92); return; }
+      for (let i = 0; i < 2; i++) { Snd.play('grind'); puff(A[0] - ux * .3, A[1] - uz * .3, 6, 1.8); await tw(.13, k => { p.m.rig.rotation.z = -.16 * Math.sin(k * Math.PI); p.holder.position.x = A[0] - ux * .1 * (i + k); p.holder.position.z = A[1] - uz * .1 * (i + k); }, E.io); }
+      const a = hold(p), e = [B[0] + ux * .12, B[1] + uz * .12]; let last = -1; await tw(.2 + L * .055, (k, l) => { at(p, a, e, k); p.y = .07 * Math.abs(Math.sin(l * L * 4)); p.m.rig.rotation.z = -.2; const q = Math.floor(k * L * 2); if (q !== last) { last = q; Snd.play('tap'); shake(.13); ripple(p.holder.position.x, p.holder.position.z, .5, 1.6); } puff(p.holder.position.x - ux * .3, p.holder.position.z - uz * .3, 2, 1.1); if (L * (1 - k) < .6) hit(); }, E.in);
+      p.y = 0; Snd.play('slam'); shake(.5); ripple(B[0], B[1], 1.3, 3.4); puff(B[0], B[1], 18, 3.2); tw(.4, k => { at(p, e, B, k); p.m.rig.rotation.z = -.2 * (1 - k); }, E.elastic); await wait(.22); p.m.rig.rotation.z = 0;
+    },
+    async spider(p, A, B, hit, D) { // up its own thread, along the ceiling, down on the target
+      const thread = X => beam(V3(X[0], p.y + .7, X[1]), V3(X[0], 7, X[1]), [[.012, '#ffffff', .75]], .07); let last = 0; const spin = () => { if (time - last > .035) { last = time; thread(hold(p)); } };
+      face(p, B[0] - A[0], B[1] - A[1], .2); Snd.play('hiss'); await tw(.26, k => { p.y = 2 * k; p.m.root.rotation.y += .08; spin(); }, E.io); await tw(.24, (k, l) => { at(p, A, B, k); p.y = 2 - .3 * Math.sin(l * Math.PI); p.m.rig.rotation.z = -.35 * Math.sin(l * 6.283); spin(); }, E.io);
+      await tw(.2, k => { p.y = 2 * (1 - k); spin(); if (k > .8) hit(); }, E.in3); p.y = 0; p.m.rig.rotation.z = 0; Snd.play('thud'); if (D.cap) Snd.play('chomp'); shake(.16); ripple(B[0], B[1], .7, 2.6); puff(B[0], B[1], 6, 1.8); settle(p, .55);
+    },
+    async mimic(p, A, B, hit, D) { // a treasure chest hopping along, snapping its lid
+      const n = 3; face(p, B[0] - A[0], B[1] - A[1], .14); for (let i = 0; i < n; i++) { const a = mix(A, B, i / n), b = mix(A, B, (i + 1) / n), big = i === n - 1; await tw(.06, k => squash(p, 1 - .3 * k), E.out); Snd.play('hop'); await tw(big ? .27 : .17, (k, l) => { at(p, a, b, l); p.y = 4 * (big ? 1.05 : .4) * l * (1 - l); squash(p, 1 + .2 * Math.sin(l * Math.PI)); p.m.rig.rotation.z = .25 - .5 * l; p.m.rig.rotation.x = (i % 2 ? .12 : -.12) * Math.sin(l * Math.PI); if (big && l > .85) hit(); }, E.lin); p.y = 0; Snd.play('chomp'); ripple(b[0], b[1], .35, 1.7); puff(b[0], b[1], 4, 1.2); }
+      p.m.rig.rotation.set(0, 0, 0); if (D.cap) { for (let i = 0; i < 3; i++) { Snd.play('chomp'); await tw(.1, k => squash(p, 1 + .25 * Math.sin(k * Math.PI))); } burst(B[0], .6, B[1], 18, '#ffd23f', { v: 3 }); } settle(p, .65);
+    },
+    async slime(p, A, B, hit, D) { // pours itself forward, then the back half catches up
+      const dx = B[0] - A[0], dz = B[1] - A[1]; await face(p, dx, dz, .12); Snd.play('squelch'); const M = mix(A, B, .5), R = p.m.root;
+      await tw(.3, k => { at(p, A, M, k); R.scale.set(1 + .95 * k, 1 - .5 * k, 1 - .16 * k); if (k > .8) hit(); }, E.io); for (let i = 0; i < 5; i++) { const X = mix(A, B, rand(0, .5)); dust.add({ x: X[0], y: .1, z: X[1], vx: 0, vy: .1, vz: 0, life: .8, s: .22, grow: 1, a: .7, c: col(set.side[p.c].b2) }); }
+      Snd.play('squelch'); await tw(.26, k => { at(p, M, B, k); R.scale.set(1.95 - .95 * k, .5 + .5 * k, .84 + .16 * k); }, E.in); Snd.play('splat'); ripple(B[0], B[1], .4, 1.6); tw(.7, k => { const w = .22 * Math.sin(k * 19) * (1 - k); R.scale.set(1 + w, 1 - w, 1 + w); }, E.lin).then(() => R.scale.set(1, 1, 1)); await wait(D.cap ? .3 : .16);
+    },
+    async hedgehog(p, A, B, hit, D) { // tucks in, becomes a wheel, unrolls
+      const n = steps(A, B); await face(p, B[0] - A[0], B[1] - A[1], .1); await tw(.12, k => { squash(p, 1 - .18 * k); p.y = .12 * k; }, E.out); Snd.play('glide'); const end = ribbon(p, vein(p), .05, .6, .2);
+      await tw(.26 + n * .1, (k, l) => { at(p, A, B, k); p.y = .12 + .5 * Math.sin(l * Math.PI); p.m.rig.rotation.z = -6.283 * (n + 1) * k; burst(p.holder.position.x, .05, p.holder.position.z, 1, '#ffd08a', { v: 1.6, life: .3 }); if (l > .85) hit(); }, E.io); end(); p.y = 0; p.m.rig.rotation.z = 0;
+      for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; sparks.add({ x: B[0] + Math.cos(a) * .3, y: .5, z: B[1] + Math.sin(a) * .3, vx: Math.cos(a) * 2, vy: 1, vz: Math.sin(a) * 2, life: .25, s: .07, c: col(vein(p)) }); } Snd.play('tap'); ripple(B[0], B[1], .35, 1.8); settle(p, .7);
+    },
+    async gargoyle(p, A, B, hit, D) { // cracks loose, heaves itself through the air, lands as a boulder
+      await face(p, B[0] - A[0], B[1] - A[1], .16); Snd.play('crack'); await tw(.2, k => { p.m.rig.rotation.x = .05 * Math.sin(k * 55); if (Math.random() < .5) puff(A[0], A[1], 1, .8); }, E.lin); p.m.rig.rotation.x = 0; p.flap = .8; Snd.play('whoosh'); puff(A[0], A[1], 10, 2.4);
+      await tw(.34 + D.len * .06, (k, l) => { at(p, A, B, k); p.y = 1.5 * Math.pow(Math.sin(l * Math.PI), .8) + .1 * Math.sin(l * 22); p.m.rig.rotation.z = .25 - .5 * l; if (l > .88) hit(); }, E.io); p.flap = 0; p.y = 0; p.m.rig.rotation.z = 0; Snd.play('slam'); Snd.play('crack'); shake(.42); ripple(B[0], B[1], 1.2, 3); puff(B[0], B[1], 16, 2.8); burst(B[0], .15, B[1], 9, set.side[p.c].b2, { v: 3.2 }); settle(p, .7); await wait(.08);
+    },
+  });
   function styleOf(type, A, B) {
     const dx = Math.abs(A[0] - B[0]), dz = Math.abs(A[1] - B[1]), line = dx < .01 || dz < .01, diag = Math.abs(dx - dz) < .01;
-    if (type === 'charge') return 'charge'; if (wrapOn && dx > 4.5) return 'warp';
-    return { p: 'pawn', n: 'knight', b: diag ? 'bishop' : 'king', r: line ? 'rook' : 'king', q: 'queen', k: !line && !diag ? 'knight' : 'king', c: line ? 'rook' : 'knight', a: diag ? 'bishop' : 'knight', z: line || diag ? 'queen' : 'knight', x: 'cannon', g: 'phantom', o: 'golem', j: 'jester', d: 'drake', e: 'elephant', f: 'frog', h: 'kangaroo', i: 'archer', l: 'lich', m: 'magnet', s: 'serpent', t: 'tank', u: 'unicorn', v: 'bomber', w: 'wizard', y: 'reality' }[type];
+    if (type === 'charge' || type === 'strike') return type; if (wrapOn && dx > 4.5) return 'warp';
+    return { p: 'pawn', n: 'knight', b: diag ? 'bishop' : 'king', r: line ? 'rook' : 'king', q: 'queen', k: !line && !diag ? 'knight' : 'king', c: line ? 'rook' : 'knight', a: diag ? 'bishop' : 'knight', z: line || diag ? 'queen' : 'knight', x: 'cannon', g: 'phantom', o: 'golem', j: 'jester', d: 'drake', e: 'elephant', f: 'frog', h: 'kangaroo', i: 'archer', l: 'lich', m: 'magnet', s: 'serpent', t: 'tank', u: 'unicorn', v: 'bomber', w: 'wizard', y: 'reality' }[type] || type;
   }
   let wrapOn = false;
 
@@ -450,7 +536,7 @@ const View = (() => {
     Snd.play('shatter'); shatter(p, dir, how === 'boom' ? 1.7 : how === 'meteor' ? 1.9 : 1, 32); burst(x, .5, z, 18, vein(p), { v: 4.5 }); gone();
   }
   const ghosts = [];
-  const FLING = { rook: 1, charge: 1, golem: 1, elephant: 1, magnet: 1 };
+  const FLING = { rook: 1, charge: 1, golem: 1, elephant: 1, magnet: 1, rhino: 1 };
 
   async function actMove(f) {
     const p = pieces.get(f.id); if (!p) return; const A = [p.holder.position.x, p.holder.position.z], B = W(f.to), dx = B[0] - A[0], dz = B[1] - A[1], len = Math.hypot(dx, dz) || 1, dir = [dx / len, dz / len];
@@ -490,6 +576,15 @@ const View = (() => {
     else if (f.k === 'grenade') { face(p, dx, dz, .15); await tw(.16, k => { p.m.rig.rotation.z = .35 * k; }, E.out); Snd.play('whoosh'); tw(.2, k => { p.m.rig.rotation.z = .35 - .6 * k; }, E.out).then(() => tw(.3, k => { p.m.rig.rotation.z = -.25 * (1 - k); })); const b = missile(.12, '#2a2a2a', .5); await tw(.48, k => { b.position.set(lerp(A[0], B[0], k), top + 4 * 1.6 * k * (1 - k) - (top - .2) * k, lerp(A[1], B[1], k)); b.rotation.x += .3; burst(b.position.x, b.position.y, b.position.z, 1, '#ff9a3d', { v: .6 }); }, E.lin); b.visible = false; unface(p); }
     else if (f.k === 'convert') { Snd.play('magic'); for (let i = 0; i < 26; i++) { const k = i / 26; sparks.add({ x: lerp(A[0], B[0], k), y: .6 + Math.sin(k * 3.14) * .6, z: lerp(A[1], B[1], k), vx: 0, vy: rand(0, .6), vz: 0, life: .3 + k * .5, s: .13, c: col('#ff8fb8') }); } await wait(.3); }
     else if (f.k === 'shield') { Snd.play('shield'); await wait(.15); }
+    else if (f.k === 'strike') { /* the move itself is the show */ }
+    else if (f.k === 'revive') { face(p, dx, dz, .2); Snd.play('choir'); tw(.7, k => { p.y = .45 * Math.sin(k * Math.PI); }).then(() => { p.y = 0; }); await wait(.18); beam(V3(B[0], 0, B[1]), V3(B[0], 8, B[1]), [[.12, '#fffbe8', .7], [.4, '#ffe9b0', .22]], .8); flash(B[0], 1, B[1], '#ffe9b0', 24, .6); for (let i = 0; i < 24; i++) { const a = i / 24 * 12.56; sparks.add({ x: B[0] + Math.cos(a) * .4, y: i / 16, z: B[1] + Math.sin(a) * .4, vx: 0, vy: 1.3, vz: 0, life: rand(.5, .9), s: .1, c: col('#ffe9b0') }); } unface(p, .5); await wait(.32); }
+    else if (f.k === 'mine') { await face(p, dx, dz, .14); Snd.play('hop'); tw(.3, k => { p.m.rig.rotation.z = -.35 * Math.sin(k * Math.PI); }); const b = missile(.12, '#2a2a2a', .3); await tw(.26, k => { b.position.set(lerp(A[0], B[0], k), .5 + 2.2 * k * (1 - k) - .4 * k, lerp(A[1], B[1], k)); }, E.lin); b.visible = false; Snd.play('tick'); puff(B[0], B[1], 4, 1); unface(p); }
+    else if (f.k === 'build') { await face(p, dx, dz, .14); for (let i = 0; i < 3; i++) { Snd.play('clang'); await tw(.13, k => { p.m.rig.rotation.z = -.3 * Math.sin(k * Math.PI); }); burst(B[0], .1 + i * .25, B[1], 6, '#ffd08a', { v: 2 }); puff(B[0], B[1], 4, 1.2); } p.m.rig.rotation.z = 0; unface(p); }
+    else if (f.k === 'flame') { await face(p, dx, dz, .16); Snd.play('growl'); await tw(.2, k => { p.m.rig.rotation.z = .3 * k; }, E.out); Snd.play('fire'); shake(.3); const ux = Math.round(dir[0]), uz = Math.round(dir[1]); flash(A[0] + ux, .8, A[1] + uz, '#ff8a3a', 40, .6);
+      await tw(.42, k => { p.m.rig.rotation.z = .3 - .5 * Math.min(1, k * 3); for (let i = 0; i < 4; i++) sparks.add({ x: A[0] + ux * .4, y: .75, z: A[1] + uz * .4, vx: ux * rand(3, 6) + rand(-1, 1) * (uz ? 1 : .3), vy: rand(-1, .8), vz: uz * rand(3, 6) + rand(-1, 1) * (ux ? 1 : .3), life: rand(.25, .5), s: rand(.14, .3), c: col(['#ffd23f', '#ff8a3a', '#ff4a1c'][i % 3]) }); }, E.lin); fireball(A[0] + ux * 1.5, .5, A[1] + uz * 1.5, .9); tw(.25, k => { p.m.rig.rotation.z = -.2 * (1 - k); }).then(() => { p.m.rig.rotation.z = 0; }); unface(p, .4); }
+    else if (f.k === 'rally') { Snd.play('trumpet'); await tw(.32, k => { p.y = .55 * Math.sin(k * Math.PI); squash(p, 1 + .1 * Math.sin(k * Math.PI)); }); p.y = 0; Snd.play('thud'); ripple(A[0], A[1], .9, 2.2); settle(p, .8); }
+    else if (f.k === 'hook') { await face(p, dx, dz, .14); Snd.play('chain'); const a = V3(A[0], .6, A[1]), cs = [[.018, '#d8dde6', 1], [.05, '#8a93a3', .35]]; for (let i = 1; i <= 5; i++) { beam(a, V3(lerp(A[0], B[0], i / 5), .6, lerp(A[1], B[1], i / 5)), cs, i < 5 ? .06 : .4); await wait(.035); } Snd.play('clang'); burst(B[0], .6, B[1], 12, '#d8dde6', { v: 3 }); tw(.35, k => { p.m.rig.rotation.z = .3 * Math.sin(k * Math.PI); }).then(() => { p.m.rig.rotation.z = 0; }); await wait(.1); unface(p, .4); }
+    else if (f.k === 'hex') { face(p, dx, dz, .15); Snd.play('cackle'); await tw(.2, k => { p.y = .4 * k; p.m.rig.rotation.z = .2 * k; }, E.out); for (let i = 0; i < 34; i++) { const k = i / 34, w = Math.sin(k * 19) * .18; sparks.add({ x: lerp(A[0], B[0], k) - dir[1] * w, y: .8 + Math.sin(k * 3.14) * .5, z: lerp(A[1], B[1], k) + dir[0] * w, vx: 0, vy: rand(-.1, .4), vz: 0, life: .25 + k * .5, s: .13, c: col(i % 2 ? '#8dff7a' : '#b98cff') }); } tw(.3, k => { p.y = .4 * (1 - k); p.m.rig.rotation.z = .2 - .5 * Math.sin(k * 3.14) * .6 - .2 * k; }).then(() => { p.y = 0; p.m.rig.rotation.z = 0; }); Snd.play('croak'); unface(p, .4); await wait(.2); }
     else { Snd.play('magic'); await wait(.1); }
   }
 
@@ -547,6 +642,7 @@ const View = (() => {
         const x = f.file - 3.5, m = borrow('wave', () => new T.Mesh(new T.CylinderGeometry(.62, .62, .98, 20, 1).rotateZ(Math.PI / 2), new T.MeshPhongMaterial({ color: '#4aa8c8', specular: '#ffffff', shininess: 120, transparent: true, opacity: .78, depthWrite: false }))); Snd.play('wave'); shake(.4);
         tw(1.1, k => { const z = 6.5 - 13 * k; m.position.set(x, .12, z); m.rotation.x -= .25; m.scale.set(1, 1 + .15 * Math.sin(k * 40), 1); for (let i = 0; i < 4; i++) sparks.add({ x: x + rand(-.5, .5), y: rand(.3, .8), z: z + rand(-.3, .5), vx: rand(-1, 1), vy: rand(1, 3), vz: rand(-1, 2), g: 8, life: .6, s: .08, c: col('#bfeaf5') }); ripple(x, z, .12, 1.3); }, E.lin).then(() => { m.visible = false; }); return wait(.35);
       }
+      case 'web': { const A = W(f.from), B = W(f.sq); Snd.play('hiss'); for (let i = -1; i <= 1; i++) beam(V3(A[0], .4, A[1]), V3(B[0] + i * .22, .3 + Math.abs(i) * .35, B[1] - i * .22), [[.012, '#ffffff', .9]], .55); burst(B[0], .5, B[1], 14, '#ffffff', { v: 1.6, g: 2 }); return wait(.16); }
       case 'grid': { const x = f.file - 3.5, z = 3.5 - f.row; Snd.play('laser'); shake(.6); const cs = [[.04, '#ffffff', 1], [.12, '#ff6a3c', .7], [.3, '#ff3a1c', .25]]; beam(V3(x, .4, 4.6), V3(x, .4, -4.6), cs, .7); beam(V3(-4.6, .4, z), V3(4.6, .4, z), cs, .7); for (let i = 0; i < 8; i++) { burst(x, .3, i - 3.5, 4, '#ff8a5c', { v: 3 }); burst(i - 3.5, .3, z, 4, '#ff8a5c', { v: 3 }); } return wait(.12); }
       case 'erupt': { const [x, z] = W(f.sq); syncStones(st); tiles[f.sq].hole = true; Snd.play('boom'); shake(.8); fireball(x, .3, z, 1.6); for (let i = 0; i < 5; i++) { burst(x, .1, z, 22, '#ff8a3d', { v: 3, up: 8, s: 1.6, life: 1.3 }); await wait(.09); } return; }
       case 'ufo': {
@@ -694,7 +790,7 @@ const View = (() => {
     const old = envTex; envTex = pmrem.fromScene(s, .03).texture; scene.environment = envTex; if (old) old.dispose();
   }
   function useSet(name) {
-    set = Pieces.SETS[name] || Pieces.SETS.kiln; thumbs.clear(); todo.length = 0; for (const t of 'kqrbnpcazxgojdefhilmstuvwy') for (const c of [0, 1]) todo.push([t, c]); todo.push(['y', 2]);
+    set = Pieces.SETS[name] || Pieces.SETS.kiln; thumbs.clear(); todo.length = 0; for (const t of ['k', 'q', 'r', 'b', 'n', 'p'].concat(Rules.EXOTIC, 'y')) for (const c of [0, 1]) todo.push([t, c]); todo.push(['y', 2]);
     tiles.forEach((t, i) => tileMesh.setColorAt(i, col(t.light ? set.light : set.dark))); tileMesh.instanceColor.needsUpdate = true;
     const f = board.userData.frame.userData.u; f.uBase.value.set(set.frame); f.uB2.value.set(set.dark); coreMat.uniforms.c.value.set(set.core); for (const m of board.userData.meter) m.uniforms.c.value.set(set.core);
     const u = sky.material.uniforms; u.a.value.set(set.sky[0]); u.b.value.set(set.sky[1]); u.c.value.set(set.sky[2]); keyLight.color.set(set.key); rimLight.color.set(set.rim); hemi.color.set(set.sky[2]); hemi.groundColor.set(set.sky[0]);

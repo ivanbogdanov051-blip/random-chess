@@ -155,7 +155,7 @@
   /* ---------- online ---------- */
   const okPiece = p => Rules.TYPES[p.t] && (p.c === 0 || p.c === 1 || (p.c === 2 && p.t === 'y')) && (p.ab || []).every(a => Rules.ABILITIES[a.k]) && (p.tr || []).every(k => Rules.TRAITS[k]);
   const validState = s => { try { return s && Array.isArray(s.b) && s.b.length === 64 && s.b.every(p => p === null || okPiece(p)) && Rules.LEVELS[s.level] && Array.isArray(s.rules) && s.rules.every(r => Rules.EVENTS[r.id]) && (!s.mode || Rules.MODES[s.mode]) && (!s.pick || s.pick.opts.every(id => Rules.EVENTS[id])) && Rules.kingSq(s, 0) >= 0 && Rules.kingSq(s, 1) >= 0; } catch (e) { return false; } };
-  const VERSION = 3, OLD = 'You and your friend have different versions. Both refresh the page.'; // raise when the rules change
+  const VERSION = 4, OLD = 'You and your friend have different versions. Both refresh the page.'; // raise when the rules change
   const start = l => { Net.send({ t: 'start', v: VERSION, st: G.st, you: l.seat, bot: G.botSeat }, l); };
   const lobby = { box: null };
   const netCb = {
